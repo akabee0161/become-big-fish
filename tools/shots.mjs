@@ -113,6 +113,22 @@ export const SCRIPTS = {
       }
     },
   },
+  fish: {
+    // 5 種類の魚を、横・斜め・上から見る
+    async play(page, shoot) {
+      await page.addStyleTag({ content: '.panel { display: none }' });
+      for (const id of ['white-koi', 'red-koi', 'tuna', 'gold-tuna', 'shark']) {
+        for (const [label, turn, tilt] of [
+          ['side', 1.57, 0.1],
+          ['slant', 2.45, 0.16],
+          ['top', 1.57, 1.4],
+        ]) {
+          await page.evaluate((args) => window.game.showFish(...args), [id, turn, tilt]);
+          await shoot(`${id}-${label}`);
+        }
+      }
+    },
+  },
   gate: {
     async play(page, shoot) {
       await jump(page, 'play');

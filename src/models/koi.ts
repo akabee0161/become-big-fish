@@ -43,7 +43,7 @@ const SIDE_FINS = [
 const HEAD_X = alongBody(0.1);
 
 /** 形に 1 色を塗り、置く。色の違う小さな部品を 1 つにまとめるため */
-function painted(
+export function painted(
   geometry: THREE.BufferGeometry,
   color: string,
   matrix: THREE.Matrix4,
@@ -56,10 +56,10 @@ function painted(
   return geometry.applyMatrix4(matrix);
 }
 
-const placed = (x: number, y: number, z: number, scale: readonly [number, number, number]) =>
+export const placed = (x: number, y: number, z: number, scale: readonly [number, number, number]) =>
   new THREE.Matrix4().makeScale(...scale).setPosition(x, y, z);
 
-const ball = () => new THREE.SphereGeometry(1, 14, 10);
+export const ball = () => new THREE.SphereGeometry(1, 14, 10);
 
 function eye(side: number): THREE.BufferGeometry[] {
   const socket = new THREE.Matrix4()

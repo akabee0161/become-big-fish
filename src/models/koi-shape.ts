@@ -5,7 +5,7 @@ export const NOSE = 1;
 const TAIL_BASE = -0.68;
 
 /** 輪切りの表: [鼻先からの割合, 背までの高さ, 腹までの深さ, 横幅の半分] */
-type Ring = readonly [at: number, up: number, down: number, half: number];
+export type Ring = readonly [at: number, up: number, down: number, half: number];
 const RINGS: readonly Ring[] = [
   [0, 0.012, 0.018, 0.018],
   [0.02, 0.045, 0.05, 0.055],
@@ -31,10 +31,10 @@ function slope(a: Ring, b: Ring, column: Column): number {
 }
 
 /** 輪切りの表の間をなめらかにつなぐ */
-function ringAt(at: number, column: Column): number {
-  const ring = (i: number) => RINGS[Math.max(0, Math.min(RINGS.length - 1, i))] as Ring;
+export function ringAt(rings: readonly Ring[], at: number, column: Column): number {
+  const ring = (i: number) => rings[Math.max(0, Math.min(rings.length - 1, i))] as Ring;
   let i = 0;
-  while (i < RINGS.length - 2 && at > ring(i + 1)[0]) i++;
+  while (i < rings.length - 2 && at > ring(i + 1)[0]) i++;
   const [a, b] = [ring(i), ring(i + 1)];
   const middle = slope(a, b, column);
   const slopeA = i > 0 ? (slope(ring(i - 1), a, column) + middle) / 2 : middle;
@@ -66,7 +66,7 @@ function geometryOf(points: number[], uv: number[], index: number[]): THREE.Buff
 }
 
 /** u・v が 0..1 の面を作る */
-function sheet(
+export function sheet(
   columns: number,
   rows: number,
   at: (u: number, v: number) => [x: number, y: number, z: number],
@@ -90,23 +90,21 @@ function sheet(
   return geometryOf(points, uv, index);
 }
 
-export function bodyShape(): THREE.BufferGeometry {
-  const slices = 52;
+/** 輪切りをつないだ、筒の形の体。last は体の終わりの割合、up・side は輪の上での向き */
+export function tube(
+  slices: number,
+  last: number,
+  pointAt: (at: number, up: number, side: number) => [x: number, y: number, z: number],
+): THREE.BufferGeometry {
   const around = 32;
   const points: number[] = [];
   const uv: number[] = [];
   const index: number[] = [];
   for (let i = 0; i <= slices; i++) {
-    const at = 1.08 * (i / slices) ** 1.25;
+    const at = last * (i / slices) ** 1.25;
     for (let j = 0; j < around; j++) {
       const angle = (j / around) * 2 * Math.PI;
-      const up = Math.cos(angle);
-      const side = Math.sin(angle);
-      points.push(
-        alongBody(at),
-        middleY(at) + up * ringAt(at, up > 0 ? 1 : 2),
-        Math.sign(side) * Math.abs(side) ** 0.9 * ringAt(at, 3),
-      );
+      points.push(...pointAt(at, Math.cos(angle), Math.sin(angle)));
       uv.push(at, 1 - (angle <= Math.PI ? angle / Math.PI : 2 - angle / Math.PI));
     }
   }
@@ -121,18 +119,25 @@ export function bodyShape(): THREE.BufferGeometry {
   return geometryOf(points, uv, index);
 }
 
+export const bodyShape = () =>
+  tube(52, 1.08, (at, up, side) => [
+    alongBody(at),
+    middleY(at) + up * ringAt(RINGS, at, up > 0 ? 1 : 2),
+    Math.sign(side) * Math.abs(side) ** 0.9 * ringAt(RINGS, at, 3),
+  ]);
+
 export const dorsalFin = () =>
   sheet(22, 4, (u, v) => {
     const at = lerp(0.36, 0.8, u);
     const height = 0.165 * Math.sin(Math.min(1, 0.25 + u * 6) * 1.5708) * (1 - 0.5 * u);
-    const base = middleY(at) + ringAt(at, 1) - 0.015;
+    const base = middleY(at) + ringAt(RINGS, at, 1) - 0.015;
     return [alongBody(at) - v * (0.15 - 0.02 * u), base + v * height, 0];
   });
 
 export const analFin = () =>
   sheet(8, 4, (u, v) => {
     const at = lerp(0.76, 0.87, u);
-    return [alongBody(at) - v * 0.11, -ringAt(at, 2) + 0.015 - v * lerp(0.19, 0.07, u), 0];
+    return [alongBody(at) - v * 0.11, -ringAt(RINGS, at, 2) + 0.015 - v * lerp(0.19, 0.07, u), 0];
   });
 
 export const tailFin = () =>

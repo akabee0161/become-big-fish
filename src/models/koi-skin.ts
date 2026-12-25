@@ -21,7 +21,8 @@ function toneAt(v: number): string {
   return mix(COLORS.base, COLORS.belly, (v - 0.42) / 0.22);
 }
 
-function paint(
+/** 全部の魚で使い回す絵を描く */
+export function paint(
   width: number,
   height: number,
   draw: (g: CanvasRenderingContext2D) => void,

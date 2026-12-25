@@ -17,7 +17,7 @@ import {
 } from './rules/intro';
 import { seeded } from './rules/rnd';
 import { newScene, tick } from './rules/scene';
-import type { GameEvent, SceneState, StageId, Want } from './rules/types';
+import type { FishId, GameEvent, SceneState, StageId, Want } from './rules/types';
 import { loadBest, saveBest } from './save';
 import { STAGES } from './stages';
 import './style.css';
@@ -30,6 +30,7 @@ import { createRetry } from './ui/retry';
 import { createSelect } from './ui/select';
 import { createSoundButton } from './ui/sound-button';
 import { createTitle } from './ui/title';
+import { drawFishAlone } from './view/fish-stand';
 import { type LobbyView, createLobbyView } from './view/lobby-view';
 import { createRenderer, watchContext } from './view/renderer';
 import { type SceneView, createSceneView } from './view/scene-view';
@@ -376,6 +377,8 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
       loudness,
       advance: play,
       jump,
+      showFish: (id: FishId, turn = 1.57, tilt = 0.16, beat = 0.6) =>
+        drawFishAlone(renderer, id, turn, tilt, beat),
       pause,
       state: () => playing?.state,
       flow: () => flow,
