@@ -353,59 +353,59 @@ export function createStopwatch(now: () => number): Stopwatch;
 
 ### Task 10: 切り替わりで止まる時間を短くする
 
+区切り 1 の写真（`docs/stalls.md`）では、止まる時間のほとんどがシェーダーだった。形と絵を細かく分ける元の手順では短くならないため、直し方を変えた（2026-12-25 に依頼者が承認）。題の 0.91 秒は、前もって用意する時間がないので、0.3 秒の目標から外す（同じ日に承認）。
+
 **Files:**
-- Create: `src/prepare.ts`
-- Modify: `src/main.ts` `src/view/scene-view.ts` `src/finales/koi-falls.ts` `src/finales/tuna-jump.ts` `tools/shots.mjs`
-- Test: `src/prepare.test.ts`
+- Create: `src/prepare.ts` `src/view/warmer.ts`
+- Modify: `src/main.ts` `src/graphics/dispose.ts` `src/view/scene-view.ts` `src/view/lobby-view.ts` `src/finales/finale.ts` `src/finales/koi-falls.ts` `src/finales/tuna-jump.ts` `tools/shots.mjs`
+- Test: `src/prepare.test.ts` `src/view/warmer.test.ts` `src/graphics/dispose.test.ts`
 
 **Interfaces:**
 - Consumes: Task 9 の `stalls` の台本と `tools/out/stalls-before.txt`、区切り 1 の `docs/stalls.md`
 - Produces:
 
 ```ts
-export type Steps<T> = Generator<void, T>;          // 1 回の yield が、1 コマの間にする仕事の区切り
-export function finish<T>(steps: Steps<T>): T;      // 残りを一気に作る
-export interface Preparer<T> {
-  want(key: string, make: () => Steps<T>): void;    // 同じ key は 2 度作らない
-  step(): void;                                     // 仕事を 1 つだけ進める
-  take(key: string): T | undefined;                 // 作りかけなら残りを一気に作って渡す。頼んでいなければ undefined
-  clear(): void;                                    // 作りかけも、できた物も片付ける
+export interface Warmable {
+  warm(): Promise<unknown>;   // シェーダーを裏で作り始める
+  touch(): boolean;           // 部品を 1 つだけ試しに描く。まだ残っていれば true
 }
-/** warm: シェーダーを裏で作り始める。touch: 終わったら 1 回描いておく。discard: 片付ける */
-export function createPreparer<T>(use: { warm(value: T): Promise<unknown>; touch(value: T): void; discard(value: T): void }): Preparer<T>;
+export function createWarmer(renderer, scene, camera): Warmable;   // 場面・題・最後の場面が、これを持つ
 
-export function buildSceneView(...同じ引数): Steps<SceneView>;   // createSceneView は finish(buildSceneView(...))
-export function buildKoiFalls(...同じ引数): Steps<Finale>;       // createKoiFalls・createTunaJump も同じ形にする
-export function buildTunaJump(...同じ引数): Steps<Finale>;
+export interface Preparer<T> {
+  want(jobs: { key: string; make: () => T }[]): void;   // 要る物の一覧。外れた物は片付ける。同じ key は 2 度作らない
+  step(): boolean;                                       // 仕事を 1 つだけ進める。残っていれば true
+  take(key: string): T | undefined;                      // 作ってあれば渡す。まだなら undefined
+}
+export function createPreparer<T extends Warmable>(discard: (value: T) => void): Preparer<T>;
 ```
 
-- [ ] **Step 1: `prepare.ts` の落ちるテストを書く**
+- [ ] **Step 1:** 選ぶ画面で止まる原因を測って確かめる。マグロのシェーダーでなければ、Step 5 の題の行を見直す
+- [ ] **Step 2:** シェーダーを捨てない：`disposeTree` は、形と絵は今までどおり片付け、材質（シェーダーを持つ物）は片付けない。落ちるテストを先に書く
+- [ ] **Step 3:** `prepare.ts` を、落ちるテストから作る
 
 ```ts
-it('step 1 回で進むのは 1 つだけ。全部終わると warm、その後の step で touch');
-it('作りかけで take すると、残りを作って渡す。あとから touch も discard も呼ばれない');
-it('warm の途中で take や clear をしても、終わったときに touch しない');         // Review Focus 5
-it('作りかけで clear すると、手順の finally が動く。できた物は discard される');  // Review Focus 5
-it('作る途中で例外が出たら忘れ、take は undefined。warm の失敗でも遊びは止まらない');
+it('step 1 回で進むのは 1 つだけ。作る → warm → 終わるのを待つ → touch の順');
+it('作った後なら、warm の途中でも take で渡す。あとから touch も discard もしない');   // Review Focus 5
+it('作る前に take すると undefined で、あとから作らない');
+it('一覧から外れた物は discard する。warm の途中なら、終わっても touch しない');       // Review Focus 5
+it('作る途中で例外が出たら忘れ、take は undefined。warm や touch の失敗でも物は渡せる');
 it('同じ key を続けて頼んでも、作るのは 1 回');
 ```
 
-- [ ] **Step 2:** FAIL を確かめて実装し、PASS にする
-- [ ] **Step 3:** 場面・滝のぼり・ジャンプを `Steps` に分ける。区切りは、海や池・魚 1 匹・群れ・門などの部品ごと。1 つの仕事がこのサーバーで 12ms を超えたら、さらに分ける。`finally` で、作りかけの物を `disposeTree` で片付ける
-- [ ] **Step 4:** `main.ts` につなぐ。仕事は 3 コマに 1 つ、画面に入って 1 秒たってから、描く直前に進める（`touch` の絵は、同じコマの本番の絵で上書きされる）
+- [ ] **Step 4:** `warmer.ts` を、落ちるテストから作る。1 回に描くのは 1 つだけ、隠れている物も描く、明かりは全部そろえる、終わったら見え方の設定を元に戻す
+- [ ] **Step 5:** `main.ts` につなぐ。仕事は 3 コマに 1 つ、画面に入って 1 秒たってから、描く直前に進める（`touch` の絵は、同じコマの本番の絵で上書きされる）。助ける芝居の小魚は、場面と一緒に作る
 
 | 今の画面 | 用意する物 |
 |---|---|
-| 題・選ぶ | コイの場面 1、次にマグロの場面 1 |
+| 題・選ぶ | 選ぶ画面のマグロ、コイの場面 1、マグロの場面 1 |
 | 場面 1・2（芝居と遊び） | 次の場面 |
 | 場面 3（芝居と遊び） | そのステージの最後の場面 |
-| やられた | 同じ場面（石の位置は変えない）。次の場面の用意は残す |
+| やられた・とめる | 次の場面の用意を残す（同じ場面は、シェーダーを使い回すので前もって作らない） |
 
-  - 題と選ぶ画面の水の中は、作った物を捨てずに使い回す
-  - 家へ戻ったとき・別のステージを選んだときは、使わない用意を `clear` する。画面が裏に回る・描画が途切れる間は進めない。使う前に `resize` を呼ぶ
-- [ ] **Step 5:** 台本 `prepare` を足す。用意の途中で、とめる・家・別の魚・すぐ次の場面・`WEBGL_lose_context` をそれぞれ行い、エラーが出ず、次の画面が正しく描けること。`memory` を両方のステージの 10 周で通し、2 周目と 10 周目で形・絵・シェーダーの数が同じこと
-- [ ] **Step 6:** `stalls` をもう一度測り、前後の表を `README.md` の測定の所に書く。合格：どの切り替わりも前より長くならず、用意した場面の「形」と「絵」がほぼ 0。遊んでいる間の平均コマ/秒が、用意を切ったときより 5% を超えて落ちない。サーバーの 3D は CPU で描いているので、0.3 秒の合否は iPhone で決める
-- [ ] **Step 7:** `git commit -m "perf: 次の場面を前もって少しずつ用意する"`
+  - 画面が裏に回る・描画が途切れる間は進めない。描画が戻ったら用意をやり直す。使う前に `resize` を呼ぶ
+- [ ] **Step 6:** 台本 `prepare` を足す。用意の途中で、とめる・家・別の魚・すぐ次の場面・`WEBGL_lose_context` をそれぞれ行い、エラーが出ず、次の画面が正しく描けること。用意した場面へ移るときに、新しいシェーダーが 1 つも作られないこと。`memory` を両方のステージの 10 周で通し、2 周目と 10 周目で形・絵・シェーダーの数が同じこと
+- [ ] **Step 7:** `stalls` をもう一度測り、前後の表を `docs/stalls.md` に書く。合格：どの切り替わりも前より長くならず、用意した場面の「形」と「絵」がほぼ 0。遊んでいる間の平均コマ/秒が、用意を切ったときより 5% を超えて落ちない。サーバーの 3D は CPU で描いているので、0.3 秒の合否は iPhone で決める
+- [ ] **Step 8:** `git commit -m "perf: 次の場面のシェーダーを前もって作り、使い回す"`
 
 ### Task 11: 仕上げと記録
 
@@ -413,7 +413,7 @@ it('同じ key を続けて頼んでも、作るのは 1 回');
 - Modify: `README.md` `CLAUDE.md` `HANDOVER.md` `ISSUES.md` `docs/balance.md`
 
 - [ ] **Step 1:** 全部を確かめる（独立した物は 2 つずつ同時に）：`npm test`・`npm run lint`・`npm run build`・`npm run bot -- 400`・`node tools/shot.mjs` の全台本。コイの bot の表が `koi-before.txt` と同じこと
-- [ ] **Step 2:** README（2 つのステージ、構成、測った数字）、CLAUDE.md（沖とジャンプの描く量の目安、`Steps` の決まり）、ISSUES.md（片付いた行を消し、残りを足す）、HANDOVER.md の `## 進捗` を直す。設計書は書き換えない
+- [ ] **Step 2:** README（2 つのステージ、構成、測った数字）、CLAUDE.md（沖とジャンプの描く量の目安、前もって用意する決まり）、ISSUES.md（片付いた行を消し、残りを足す）、HANDOVER.md の `## 進捗` を直す。設計書は書き換えない
 - [ ] **Step 3:** `git commit -m "docs: マグロのステージを README と引き継ぎに書く"`
 - [ ] **Step 4:** ブランチ全体のレビューを受け、Minor も含めて直す
 
