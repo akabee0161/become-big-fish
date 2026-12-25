@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<title>コイの滝のぼり見本</title>
+<meta name="claude:search" content="3Dのコイを指で泳がせる試作ゲーム。エサを食べ、赤い魚をよけて水草に隠れ、大きくなったら赤い魚を追いかけて食べ、光る石の門をくぐって進む3つの場面がある。池を少し上から見るカメラで、最後に滝をのぼって竜になる場面を見る。食べて成長するゲーム、魚のゲーム。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:#2c6558;color:#f4f7e8;font:17px/1.6 "Hiragino Maru Gothic ProN","BIZ UDPGothic","Noto Sans JP",sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;outline:0}
+#top{position:fixed;left:16px;right:16px;top:14px;display:flex;gap:12px;align-items:center;pointer-events:none;font-weight:700;text-shadow:0 1px 3px #0b2a24}
+#hp{color:#ff6a5a;font-size:24px;letter-spacing:1px;line-height:1}
+#goal{flex:1;text-align:center;font-size:15px;line-height:1.35;padding:6px 8px;border-radius:12px;background:#0f362fcc}
+#goal.open{background:#ffd84a;color:#2a1a08;text-shadow:none}
+#hide{position:fixed;left:50%;top:86px;translate:-50% 0;padding:4px 14px;border-radius:12px;background:#4c7a34;font-weight:700;pointer-events:none}
+#flash{position:fixed;inset:0;background:#fffbe6;opacity:0;pointer-events:none}
+#skip{position:fixed;right:12px;bottom:max(12px,env(safe-area-inset-bottom));width:auto;min-height:44px;padding:4px 14px;font-size:14px;background:#0f362f;color:inherit}
+#fps{font-size:12px;font-weight:400;line-height:1.2;width:3.2em;text-align:right;font-variant-numeric:tabular-nums}
+#danger,#hit{position:fixed;inset:0;pointer-events:none;opacity:0}
+#danger{box-shadow:inset 0 0 70px 18px #d8341f;transition:opacity .25s}
+#hit.on{background:#d8341f;animation:hit .5s}
+@keyframes hit{from{opacity:.55}to{opacity:0}}
+#arrow{position:fixed;left:0;top:0;width:0;height:0;border:20px solid transparent;border-left:32px solid #ff5a3c;border-right:0;pointer-events:none;filter:drop-shadow(0 0 3px #fff)}
+#card{z-index:2;position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));translate:-50% 0;width:min(330px,calc(100% - 32px));padding:24px 20px;border-radius:20px;background:#0f362f;text-align:center}
+#card h1{margin:0 0 10px;font-size:25px;line-height:1.3}
+#card p{margin:0 0 18px;white-space:pre-line}
+button{min-height:52px;width:100%;border:0;border-radius:14px;background:#ffb43c;color:#2a1a08;font:inherit;font-size:19px;font-weight:700;cursor:pointer}
+button:focus-visible{outline:3px solid #fff}
+#stick,#stick i{position:fixed;border-radius:50%;pointer-events:none;transform:translate(-50%,-50%)}
+#stick{width:128px;height:128px;border:2px solid #ffffff80;display:none}
+#stick i{position:absolute;left:50%;top:50%;width:46px;height:46px;background:#ffffffa0}
+#msg{position:fixed;inset:45% 16px auto;text-align:center;pointer-events:none}
+</style></head><body>
+<canvas id="c" tabindex="0" aria-label="コイが泳ぐ池。指か矢印キーで向きを変える"></canvas>
+<div id="danger"></div><div id="hit"></div><div id="arrow" hidden></div>
+<div id="top"><span id="hp"></span><span id="goal"></span><span id="fps"></span></div><div id="hide" hidden>かくれている</div><button id="skip" hidden>とばす</button><div id="flash"></div>
+<div id="stick"><i></i></div><div id="msg">よみこみちゅう…</div>
+<div id="card" hidden><h1 id="head">たべて おおきく なろう</h1><p id="body">だいだいいろの エサを たべる
+あかい おおきな さかなから にげる</p><button id="go">はじめる</button></div>
+<script type="importmap">{"imports":{"three":"./three.module.min.js"}}</script>
+<script type="module" src="move.js"></script>
+<script type="module" src="pond.js"></script>
+</body></html>
