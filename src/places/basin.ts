@@ -4,6 +4,7 @@ import { disposeTree } from '../graphics/dispose';
 import { softDot } from '../graphics/soft-dot';
 import { seeded } from '../rules/rnd';
 import type { Layout, Rnd } from '../rules/types';
+import { stopwatch } from '../stopwatch';
 import {
   type PlaceView,
   makeFloor,
@@ -25,7 +26,7 @@ function paint(size: [number, number], draw: (g: CanvasRenderingContext2D) => vo
   [canvas.width, canvas.height] = size;
   const g = canvas.getContext('2d');
   if (!g) throw new Error('2D の描画ができません');
-  draw(g);
+  stopwatch.time('picture', () => draw(g));
   return new THREE.CanvasTexture(canvas);
 }
 

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { seeded } from '../rules/rnd';
 import type { Hide, Layout, Rnd } from '../rules/types';
+import { stopwatch } from '../stopwatch';
 import { rocksToDraw } from './layout';
 
 export interface PlaceView {
@@ -56,7 +57,7 @@ function paintLight(): HTMLCanvasElement {
 
 let lightCanvas: HTMLCanvasElement | undefined;
 function lightPattern(): HTMLCanvasElement {
-  lightCanvas ??= paintLight();
+  lightCanvas ??= stopwatch.time('picture', paintLight);
   return lightCanvas;
 }
 
@@ -82,7 +83,10 @@ function tiled(canvas: HTMLCanvasElement, times: number): THREE.CanvasTexture {
 }
 
 export function makeSurface(bright: string, dark: string) {
-  const map = tiled(paintSurface(bright, dark), 12);
+  const map = tiled(
+    stopwatch.time('picture', () => paintSurface(bright, dark)),
+    12,
+  );
   const mesh = new THREE.Mesh(
     new THREE.PlaneGeometry(90, 90).rotateX(Math.PI / 2),
     new THREE.MeshBasicMaterial({ map }),

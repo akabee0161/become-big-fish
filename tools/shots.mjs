@@ -462,6 +462,70 @@ export const SCRIPTS = {
   // 数えるだけなので、早く終わるように小さい画面で行う
   memory: { width: 200, height: 390, play: checkMemory('koi') },
   memoryTuna: { width: 200, height: 390, play: checkMemory('tuna') },
+  stalls: {
+    // 全部の切り替わりで止まった時間を測り、終わりの画面に 1 枚で収まるか。GPU がなくても測れるように小さい画面で遊ぶ
+    live: true,
+    width: 130,
+    height: 253,
+    async play(page, shoot, complain) {
+      const until = (screen) =>
+        page.waitForFunction((name) => window.game.flow().screen === name, screen, {
+          timeout: 20_000,
+        });
+      /** 止まった時間として数える 1 秒が過ぎるまで待つ */
+      const settle = () => page.waitForTimeout(1300);
+      const press = (i = 0) =>
+        page.evaluate((no) => document.querySelectorAll('.panel button')[no].click(), i);
+      /** 門の前に置き、次のコマで本当の切り替わりを起こす */
+      const leave = () =>
+        page.evaluate(() => {
+          const state = window.game.state();
+          state.open = true;
+          state.foes = [];
+          Object.assign(state.me, { x: 15.2, z: 0, h: 0, rate: 0 });
+        });
+      const watchIntro = async () => {
+        await until('intro');
+        await settle();
+        await advance(page, 3.5);
+        await until('play');
+        await settle();
+      };
+      await settle();
+      await press();
+      await until('select');
+      await settle();
+      for (const no of [0, 1]) {
+        await press(no);
+        await until('play');
+        await settle();
+        await leave();
+        await watchIntro();
+        await leave();
+        await watchIntro();
+        await leave();
+        await until('finale');
+        await settle();
+        await press();
+        await until('end');
+        await settle();
+        if (no === 0) {
+          await press();
+          await until('select');
+          await settle();
+        }
+      }
+      const rows = await page.evaluate(() => window.game.stalls());
+      console.log(rows.map((row) => row.join(' ')).join('\n'));
+      if (rows.length !== 16) complain(`切り替わりが 16 でなく ${rows.length}`);
+      await page.setViewportSize({ width: 390, height: 760 });
+      await page.waitForTimeout(2500);
+      const box = await page.locator('.fps').boundingBox();
+      if (box.x < 0 || box.y < 0 || box.x + box.width > 390 || box.y + box.height > 760)
+        complain('内訳の表が画面に収まらない');
+      await shoot();
+    },
+  },
   lost: {
     // 端末に 3D の描画を取り上げられても、返ったら続きから遊べるか
     play: onBothStages(async (page, shoot, complain, stage) => {

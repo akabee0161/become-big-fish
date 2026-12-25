@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Rnd } from '../rules/types';
+import { stopwatch } from '../stopwatch';
 
 /** 水平線から真上までの空の色 */
 const SKY = [
@@ -31,7 +32,9 @@ function skyColorAt(height: number): THREE.Color {
 }
 
 /** 夕焼けの空の絵。canvas を使わず、数から作る */
-export function makeSky(): THREE.DataTexture {
+export const makeSky = () => stopwatch.time('picture', drawSky);
+
+function drawSky(): THREE.DataTexture {
   const [width, height] = [4, 256];
   const data = new Uint8Array(width * height * 4);
   for (let y = 0; y < height; y++) {

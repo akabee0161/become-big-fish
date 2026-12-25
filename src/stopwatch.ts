@@ -1,0 +1,83 @@
+/** 画面を作る仕事の種類。形を作る・絵を作る・シェーダーを作る */
+export type Part = 'shape' | 'picture' | 'shader';
+export type Parts = Record<Part, number>;
+
+export interface Stopwatch {
+  /** work にかかった時間を part に足す。中で別の part を測ったら、その分は外側から引く */
+  time<T>(part: Part, work: () => T): T;
+  /** 今までの合計（ミリ秒）を返し、0 に戻す */
+  take(): Parts;
+}
+
+const nothing = (): Parts => ({ shape: 0, picture: 0, shader: 0 });
+
+export function createStopwatch(now: () => number): Stopwatch {
+  let total = nothing();
+  /** 今測っている仕事の中で、別に測り終えた時間 */
+  let inner = 0;
+  return {
+    time(part, work) {
+      const [start, outer] = [now(), inner];
+      inner = 0;
+      try {
+        return work();
+      } finally {
+        const spent = now() - start;
+        total[part] += spent - inner;
+        inner = outer + spent;
+      }
+    },
+    take() {
+      const taken = total;
+      total = nothing();
+      return taken;
+    },
+  };
+}
+
+/** 本編で使う 1 つ。形・絵・シェーダーを作る所に付け、?debug の表示が読む */
+export const stopwatch = createStopwatch(() => performance.now());
+
+/** 画面が変わった後、この間の止まりを切り替わりのせいとみなす */
+const AFTER_MS = 1000;
+
+export interface Stall {
+  label: string;
+  /** いちばん長かったコマの間隔 */
+  ms: number;
+  /** その間隔の中で、作るのにかかった時間 */
+  parts: Parts;
+}
+
+/** 画面の切り替わりごとの、いちばん長く止まった時間の記録 */
+export function createStallLog() {
+  const rows = new Map<string, Stall>();
+  let last: number | undefined;
+  let open: { label: string; until: number } | undefined;
+  return {
+    /** 画面が変わった。at はその時刻（ミリ秒） */
+    enter(label: string, at: number): void {
+      last ??= at;
+      open = { label, until: at + AFTER_MS };
+    },
+    /** コマの始まり。parts は、前のコマの始まりから今までに作った時間 */
+    frame(at: number, parts: Parts): void {
+      const start = last ?? at;
+      last = at;
+      if (!open) return;
+      const { label, until } = open;
+      if (start >= until) {
+        open = undefined;
+        return;
+      }
+      const ms = at - start;
+      if (ms > (rows.get(label)?.ms ?? 0)) rows.set(label, { label, ms, parts });
+    },
+    /** 描くのを止めた。次のコマまでの間は数えない */
+    pause(): void {
+      last = undefined;
+      open = undefined;
+    },
+    rows: () => [...rows.values()],
+  };
+}

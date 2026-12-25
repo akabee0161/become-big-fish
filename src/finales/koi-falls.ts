@@ -6,6 +6,7 @@ import { makeKoi } from '../models/koi';
 import { koiSkin } from '../models/koi-skin';
 import { makeRockShape } from '../places/common';
 import type { Rnd } from '../rules/types';
+import { stopwatch } from '../stopwatch';
 import { fitToWindow } from '../view/renderer';
 import type { Finale } from './finale';
 import { makePuffs } from './puffs';
@@ -73,7 +74,7 @@ function paint(
   canvas.height = height;
   const g = canvas.getContext('2d');
   if (!g) throw new Error('2D の描画ができません');
-  draw(g);
+  stopwatch.time('picture', () => draw(g));
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   return texture;
@@ -331,6 +332,8 @@ export function createKoiFalls(renderer: THREE.WebGLRenderer, rnd: Rnd): Finale 
   finale.resize();
   finale.update(0);
   // 竜に変わる瞬間に止まらないよう、シェーダーを先に作る
-  if (!renderer.getContext().isContextLost()) renderer.compile(scene, camera);
+  if (!renderer.getContext().isContextLost()) {
+    stopwatch.time('shader', () => renderer.compile(scene, camera));
+  }
   return finale;
 }

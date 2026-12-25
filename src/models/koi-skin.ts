@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { markShared } from '../graphics/dispose';
+import { stopwatch } from '../stopwatch';
 
 const COLORS = {
   back: '#434b3a',
@@ -32,7 +33,7 @@ export function paint(
   canvas.height = height;
   const g = canvas.getContext('2d');
   if (!g) throw new Error('2D の描画ができません');
-  draw(g);
+  stopwatch.time('picture', () => draw(g));
   const texture = markShared(new THREE.CanvasTexture(canvas));
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;

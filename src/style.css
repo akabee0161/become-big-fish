@@ -366,7 +366,7 @@ canvas {
   margin: 0;
   padding: 4px 8px;
   background: #000a;
-  font: 13px / 1.5 sans-serif;
+  font: 11px / 1.45 sans-serif;
   pointer-events: none;
 }
 .flash {

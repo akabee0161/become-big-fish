@@ -5,7 +5,7 @@ import { stepSeconds } from './clock';
 import type { Finale } from './finales/finale';
 import { createKoiFalls } from './finales/koi-falls';
 import { createTunaJump } from './finales/tuna-jump';
-import { type Flow, type FlowEvent, START, advance } from './flow';
+import { type Flow, type FlowEvent, START, type Screen, advance } from './flow';
 import { createFpsLog } from './fps';
 import { createInput } from './input';
 import { makeLayout } from './places/layout';
@@ -22,10 +22,11 @@ import { newScene, tick } from './rules/scene';
 import type { FishId, GameEvent, SceneState, StageId, Want } from './rules/types';
 import { loadBest, saveBest } from './save';
 import { STAGES } from './stages';
+import { createStallLog, stopwatch } from './stopwatch';
 import './style.css';
 import { createEnd } from './ui/end';
 import { type FinalePanel, createFinalePanel } from './ui/finale';
-import { createFpsPanel } from './ui/fps-panel';
+import { createFpsPanel, debugRows } from './ui/fps-panel';
 import { type Hud, createHud } from './ui/hud';
 import { createPause } from './ui/pause';
 import { createRetry } from './ui/retry';
@@ -58,6 +59,24 @@ function songFor({ screen, scene, stage }: Flow): SongId | undefined {
   const { songs } = STAGES[stage];
   if (screen === 'intro' || screen === 'play') return scene === 1 ? songs.chase : songs.swim;
   return screen === 'finale' ? songs.finale : undefined;
+}
+
+/** 確認用の表示での、画面の名前 */
+const SCREEN_NAMES: Record<Screen, string> = {
+  title: '題',
+  select: '選ぶ',
+  intro: '芝居',
+  play: '泳ぐ',
+  pause: 'とめる',
+  retry: 'やられた',
+  finale: '最後',
+  end: '終わり',
+};
+function labelOf({ screen, scene, stage }: Flow): string {
+  const name = SCREEN_NAMES[screen];
+  if (screen === 'title' || screen === 'select') return name;
+  if (screen === 'finale' || screen === 'end') return `${STAGES[stage].name} ${name}`;
+  return `${STAGES[stage].name} ${scene + 1} ${name}`;
 }
 
 /** 遊んでいる場面 1 つ分 */
@@ -102,6 +121,9 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
   const view = () => finale ?? playing?.view ?? lobby;
   /** 今の画面に入ってからの秒数 */
   let onScreen = 0;
+  /** 新しく作った景色を、まだ 1 回も描いていない。1 回目に、残りのシェーダーが作られる */
+  let isFresh = false;
+  const stalls = createStallLog();
   let panel: HTMLElement | undefined;
 
   function dispatch(event: FlowEvent): void {
@@ -136,10 +158,10 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
     const state = newScene(config, layout ?? makeLayout(config.place, rnd), rnd);
     const next = {
       state,
-      view: createSceneView(renderer, stage(), state, rnd),
+      view: stopwatch.time('shape', () => createSceneView(renderer, stage(), state, rnd)),
       hud: createHud(state, () => dispatch({ type: 'pause' }), soundButton),
     };
-    next.view.render();
+    stopwatch.time('shader', next.view.render);
     closeScene();
     lobby?.dispose();
     lobby = undefined;
@@ -161,7 +183,9 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
   }
 
   function openFinale(): Finale {
-    const next = FINALES[stage().finale](renderer, seeded(FINALE_SEED));
+    const make = FINALES[stage().finale];
+    const next = stopwatch.time('shape', () => make(renderer, seeded(FINALE_SEED)));
+    isFresh = true;
     closeScene();
     lobby?.dispose();
     lobby = undefined;
@@ -178,12 +202,16 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
   function openLobby(mode: 'title' | 'select'): void {
     closeScene();
     closeFinale();
-    lobby ??= createLobbyView(renderer);
+    if (!lobby) {
+      lobby = stopwatch.time('shape', () => createLobbyView(renderer));
+      isFresh = true;
+    }
     lobby.setMode(mode);
   }
 
   function enter(before: Flow): void {
     onScreen = 0;
+    stalls.enter(labelOf(flow), performance.now());
     // 芝居を飛ばした指は、そのまま泳ぐのに使える。前の場面の指は、芝居に入るときに忘れている
     if (before.screen !== 'intro') input.reset();
     switch (flow.screen) {
@@ -298,7 +326,13 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
     else playing.view.update(playing.state, [], dt);
   }
 
-  const render = () => view()?.render();
+  function render(): void {
+    const now = view();
+    if (!now) return;
+    if (isFresh) stopwatch.time('shader', now.render);
+    else now.render();
+    isFresh = false;
+  }
 
   let lastMs = performance.now();
   /** 端末に 3D の描画を取り上げられている間は、遊びも止める */
@@ -307,14 +341,18 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
   const fpsPanel = createFpsPanel();
   if (debug) app.append(fpsPanel.root);
   const frame = (nowMs: number) => {
+    // nowMs は実際に動き始めた時刻より早いことがあり、作った時間と 1 コマずれる
+    stalls.frame(performance.now(), stopwatch.take());
     const dt = stepSeconds(nowMs, lastMs);
     lastMs = nowMs;
     step(dt, input.read());
     render();
     if (!debug) return;
-    const label = flow.screen === 'play' ? `play ${flow.scene + 1}` : flow.screen;
+    const label = labelOf(flow);
     fps.add(label, nowMs);
-    fpsPanel.show(fps.rows());
+    // 遊びのじゃまにならないよう、全部の行は終わりの画面だけに出す
+    const rows = debugRows(stalls.rows(), fps.rows());
+    fpsPanel.show(rows, flow.screen === 'end' ? undefined : label);
   };
   const run = () => {
     lastMs = performance.now();
@@ -323,6 +361,7 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
   const pause = () => {
     input.reset();
     fps.pause();
+    stalls.pause();
     renderer.setAnimationLoop(null);
   };
   /** 画面が見えていて描けるときだけ、遊びと音を動かす */
@@ -382,6 +421,7 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
     };
     const game = {
       loudness,
+      stalls: () => [...debugRows(stalls.rows(), fps.rows())],
       advance: play,
       jump,
       showFish: (id: FishId, turn = 1.57, tilt = 0.16, beat = 0.6) =>

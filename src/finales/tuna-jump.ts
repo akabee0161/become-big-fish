@@ -4,6 +4,7 @@ import { softDot } from '../graphics/soft-dot';
 import { makeFish } from '../models';
 import { makeSurface } from '../places/common';
 import type { Rnd } from '../rules/types';
+import { stopwatch } from '../stopwatch';
 import { fitToWindow } from '../view/renderer';
 import type { Finale } from './finale';
 import { makePuffs } from './puffs';
@@ -258,6 +259,8 @@ export function createTunaJump(renderer: THREE.WebGLRenderer, rnd: Rnd): Finale 
   finale.resize();
   finale.update(0);
   // 飛び出す瞬間と、金色に変わる瞬間に止まらないよう、シェーダーを先に作る
-  if (!renderer.getContext().isContextLost()) renderer.compile(scene, camera);
+  if (!renderer.getContext().isContextLost()) {
+    stopwatch.time('shader', () => renderer.compile(scene, camera));
+  }
   return finale;
 }

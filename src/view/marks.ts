@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { stopwatch } from '../stopwatch';
 
 function paintMark(mark: string, color: string): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
@@ -23,8 +24,8 @@ export type MarkKind = 'none' | 'seen' | 'lost';
 export function makeMark() {
   const root = new THREE.Group();
   const sprites = {
-    seen: paintMark('！', '#e0321c'),
-    lost: paintMark('？', '#2a6f8f'),
+    seen: stopwatch.time('picture', () => paintMark('！', '#e0321c')),
+    lost: stopwatch.time('picture', () => paintMark('？', '#2a6f8f')),
   };
   const [seen, lost] = [sprites.seen, sprites.lost].map((map) => {
     const material = new THREE.SpriteMaterial({ map, depthTest: false, fog: false });
