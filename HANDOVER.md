@@ -7,10 +7,10 @@
 2. マグロのステージ ← 今ここ
 3. サメのステージ
 4. 公開と ankardo への掲載
-段階: 設計の相談
+段階: 実装計画
 次にやること:
-- マグロの設計書を依頼者に確かめてもらう
-- マグロの実装計画を書く
+- マグロの実装計画を依頼者に確かめてもらい、進め方を選んでもらう
+- 計画のとおりにマグロのステージを作る
 
 ## 決まったこと
 
@@ -28,6 +28,7 @@
 ## 資料
 
 - 設計書: `docs/superpowers/specs/2026-12-25-become-big-fish-design.md`（承認済み）
-- マグロの設計書: `docs/superpowers/specs/2026-12-25-tuna-stage-design.md`（確認待ち）
-- コイの実装計画: `docs/superpowers/plans/2026-12-25-koi-stage.md`
+- マグロの設計書: `docs/superpowers/specs/2026-12-25-tuna-stage-design.md`（承認済み）
+- コイの実装計画: `docs/superpowers/plans/2026-12-25-koi-stage.md`（完了）
+- マグロの実装計画: `docs/superpowers/plans/2026-12-25-tuna-stage.md`（確認待ち）
 - 見本: コイは `docs/prototype/`、マグロは `docs/prototype-tuna/`（`npx vite build docs/prototype-tuna --base ./ --outDir <出力先>`）
