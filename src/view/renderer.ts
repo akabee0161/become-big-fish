@@ -16,6 +16,19 @@ export function createRenderer(canvas: HTMLCanvasElement): THREE.WebGLRenderer |
   }
 }
 
+/**
+ * 端末が 3D の描画を取り上げたときと、返したときに知らせる。
+ * 形や絵を送り直すのは Three.js がするので、返ったら描き続ければ元に戻る
+ */
+export function watchContext(
+  renderer: THREE.WebGLRenderer,
+  onLost: () => void,
+  onRestored: () => void,
+): void {
+  renderer.domElement.addEventListener('webglcontextlost', onLost);
+  renderer.domElement.addEventListener('webglcontextrestored', onRestored);
+}
+
 /** 画面の大きさに合わせる。細かさは 2 倍まで */
 export function fitToWindow(renderer: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera): void {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));

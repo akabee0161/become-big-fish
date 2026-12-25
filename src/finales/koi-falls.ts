@@ -374,6 +374,6 @@ export function createKoiFalls(renderer: THREE.WebGLRenderer, rnd: Rnd): Finale 
   finale.resize();
   finale.update(0);
   // 竜に変わる瞬間に止まらないよう、シェーダーを先に作る
-  renderer.compile(scene, camera);
+  if (!renderer.getContext().isContextLost()) renderer.compile(scene, camera);
   return finale;
 }

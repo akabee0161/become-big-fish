@@ -281,10 +281,44 @@ export const SCRIPTS = {
       };
       await lap();
       const second = await lap();
-      await lap();
-      const fourth = await lap();
-      console.log(`memory: 2 周目 ${second} / 4 周目 ${fourth}`);
-      if (second !== fourth) complain('増え続けている');
+      for (let i = 3; i < 10; i++) await lap();
+      const last = await lap();
+      console.log(`memory: 2 周目 ${second} / 10 周目 ${last}`);
+      if (second !== last) complain('増え続けている');
+    },
+  },
+  lost: {
+    // 端末に 3D の描画を取り上げられても、返ったら続きから遊べるか
+    async play(page, shoot, complain) {
+      await jump(page, 'play', 1);
+      await advance(page, 1);
+      await page.evaluate(() => {
+        window.game.lose = window.game.gl.getExtension('WEBGL_lose_context');
+      });
+      const time = () => page.evaluate(() => window.game.state().time);
+      const change = (method, event) =>
+        page.evaluate(
+          ([name, type]) =>
+            new Promise((done) => {
+              const canvas = document.querySelector('canvas');
+              canvas.addEventListener(type, () => done(), { once: true });
+              window.game.lose[name]();
+            }),
+          [method, event],
+        );
+      await change('loseContext', 'webglcontextlost');
+      const before = await time();
+      await page.waitForTimeout(500);
+      if ((await time()) !== before) complain('描けない間に進む');
+      await change('restoreContext', 'webglcontextrestored');
+      await page.waitForFunction((t) => window.game.state().time > t, before, { timeout: 15_000 });
+      if ((await time()) > before + 1) complain('描けない間の分を、まとめて進める');
+      await page.evaluate(() => window.game.pause());
+      await shoot();
+      if (await page.evaluate(() => window.game.gl.getError())) complain('WebGL のエラー');
+      await jump(page, 'finale');
+      await advance(page, 10);
+      await shoot('finale');
     },
   },
   retryKey: {

@@ -4,6 +4,7 @@ import { createSound, initAudio } from './audio/sound';
 import { stepSeconds } from './clock';
 import { FALLS_TIMES, type Finale, createKoiFalls } from './finales/koi-falls';
 import { type Flow, type FlowEvent, START, advance } from './flow';
+import { createFpsLog } from './fps';
 import { createInput } from './input';
 import { makeLayout } from './places/layout';
 import {
@@ -22,6 +23,7 @@ import { KOI } from './stages/koi';
 import './style.css';
 import { createEnd } from './ui/end';
 import { type FinalePanel, createFinalePanel } from './ui/finale';
+import { createFpsPanel } from './ui/fps-panel';
 import { type Hud, createHud } from './ui/hud';
 import { createPause } from './ui/pause';
 import { createRetry } from './ui/retry';
@@ -29,7 +31,7 @@ import { createSelect } from './ui/select';
 import { createSoundButton } from './ui/sound-button';
 import { createTitle } from './ui/title';
 import { type LobbyView, createLobbyView } from './view/lobby-view';
-import { createRenderer } from './view/renderer';
+import { createRenderer, watchContext } from './view/renderer';
 import { type SceneView, createSceneView } from './view/scene-view';
 
 /** 指の絵を見せる長さ */
@@ -61,7 +63,8 @@ interface Playing {
   hud: Hud;
 }
 
-const debug = new URLSearchParams(location.search).has('debug');
+/** 確認用の表示と操作を出すか。?debug か #debug で開く */
+const debug = new URLSearchParams(location.search).has('debug') || location.hash === '#debug';
 const app = document.querySelector<HTMLElement>('#app');
 if (!app) throw new Error('#app がない');
 const canvas = document.createElement('canvas');
@@ -287,20 +290,42 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
   const render = () => view()?.render();
 
   let lastMs = performance.now();
+  /** 端末に 3D の描画を取り上げられている間は、遊びも止める */
+  let lost = false;
+  const fps = createFpsLog();
+  const fpsPanel = createFpsPanel();
+  if (debug) app.append(fpsPanel.root);
   const frame = (nowMs: number) => {
     const dt = stepSeconds(nowMs, lastMs);
     lastMs = nowMs;
     step(dt, input.read());
     render();
+    if (!debug) return;
+    const label = flow.screen === 'play' ? `play ${flow.scene + 1}` : flow.screen;
+    fps.add(label, nowMs);
+    fpsPanel.show(fps.rows());
   };
   const run = () => {
+    if (lost || document.hidden) return;
     lastMs = performance.now();
     renderer.setAnimationLoop(frame);
   };
   const pause = () => {
     input.reset();
+    fps.pause();
     renderer.setAnimationLoop(null);
   };
+  watchContext(
+    renderer,
+    () => {
+      lost = true;
+      pause();
+    },
+    () => {
+      lost = false;
+      run();
+    },
+  );
   document.addEventListener('visibilitychange', () => (document.hidden ? pause() : run()));
   window.addEventListener('resize', () => view()?.resize());
   canvas.addEventListener('pointerdown', () => {
@@ -339,7 +364,10 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
       pause,
       state: () => playing?.state,
       flow: () => flow,
-      info: renderer.info,
+      get info() {
+        return renderer.info;
+      },
+      gl: renderer.getContext(),
     };
     Object.assign(window, { game });
   }
