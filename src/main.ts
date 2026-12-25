@@ -193,7 +193,7 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
         break;
       case 'select':
         openLobby('select');
-        showPanel(createSelect(loadBest(storage), () => dispatch({ type: 'pick', stage: 'koi' })));
+        showPanel(createSelect(loadBest(storage), (stage) => dispatch({ type: 'pick', stage })));
         break;
       case 'intro':
         startIntro();

@@ -279,18 +279,40 @@ canvas {
 .clock .icon .line {
   stroke: currentColor;
 }
+/* 縦画面では上下、横画面では左右に半分ずつ */
+.select {
+  align-items: stretch;
+  padding: 0;
+}
+.select .half {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+}
+@media (orientation: landscape) {
+  .select {
+    flex-direction: row;
+  }
+}
 .select .fish {
   position: absolute;
-  inset: 22% 4% 30%;
-  border-radius: 40px;
+  inset: 0;
   background: transparent;
 }
+.panel .fish:focus-visible {
+  outline-offset: -8px;
+  border-radius: 28px;
+}
 .select .name {
-  margin-top: auto;
-  display: grid;
-  justify-items: center;
-  gap: 8px;
-  padding: 12px 34px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 7px 26px;
   border-radius: 24px;
   background: #0f362fd0;
 }

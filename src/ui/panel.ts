@@ -35,11 +35,11 @@ export function onPress(button: Element | null, press: () => void): void {
   });
 }
 
-/** 画面の上に重ねる 1 枚。html の中の最初のボタンを押すと press を呼ぶ */
-export function createPanel(name: string, html: string, press: () => void): HTMLElement {
+/** 画面の上に重ねる 1 枚。press を渡すと、html の中の最初のボタンを押したときに呼ぶ */
+export function createPanel(name: string, html: string, press?: () => void): HTMLElement {
   const root = document.createElement('div');
   root.className = `panel ${name}`;
   root.innerHTML = html;
-  onPress(root.querySelector('button'), press);
+  if (press) onPress(root.querySelector('button'), press);
   return root;
 }

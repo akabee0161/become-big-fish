@@ -64,7 +64,7 @@ const checkButton = async (page, complain, label) => {
 };
 
 /** 題から終わりまで、本物のボタンを押して通す */
-async function playThrough(page, shoot, complain) {
+async function playThrough(page, shoot, complain, stage) {
   const expectScreen = async (name) => {
     const now = await screenOf(page);
     if (now !== name) complain(`${name} のはずが ${now}`);
@@ -76,12 +76,18 @@ async function playThrough(page, shoot, complain) {
     await checkButton(page, complain, label);
     await shoot(label);
   };
+  await jump(page, 'title', 0, 0, stage);
   await see('title', 1);
   await press();
   await expectScreen('select');
   await see('select', 1.5);
-  await press();
+  await page
+    .locator('.select .fish')
+    .nth(stage === 'koi' ? 0 : 1)
+    .click();
   await expectScreen('play');
+  const picked = await page.evaluate(() => window.game.flow().stage);
+  if (picked !== stage) complain(`${stage} を押したのに ${picked} が始まる`);
   await advance(page, 61);
   await page.evaluate(() => Object.assign(window.game.state(), { over: '' }));
   await passGate(page);
@@ -120,15 +126,69 @@ async function watchJump(page, shoot, complain) {
   if ((await screenOf(page)) !== 'end') complain('終わりの画面にならない');
 }
 
+/** 場面を行き来しても、形・絵・シェーダーが増え続けないか */
+const checkMemory = (stage) => async (page, _shoot, complain) => {
+  const lap = async () => {
+    for (const no of [0, 1, 2]) {
+      await jump(page, 'play', no, 0, stage);
+      await advance(page, 0.1);
+    }
+    await jump(page, 'finale', 0, 0, stage);
+    await advance(page, 0.1);
+    await page.locator('.finale button').first().click(); // 竜や金色のマグロも描かせる
+    await advance(page, 0.1);
+    if ((await screenOf(page)) !== 'end') complain('終わりの画面にならない');
+    await jump(page, 'select');
+    await advance(page, 0.1);
+    return page.evaluate(() => {
+      const { memory, programs } = window.game.info;
+      return `形 ${memory.geometries}・絵 ${memory.textures}・シェーダー ${programs.length}`;
+    });
+  };
+  await lap();
+  const second = await lap();
+  for (let i = 3; i < 10; i++) await lap();
+  const last = await lap();
+  console.log(`memory ${stage}: 2 周目 ${second} / 10 周目 ${last}`);
+  if (second !== last) complain('増え続けている');
+};
+
 export const SCRIPTS = {
-  flow: { play: playThrough },
-  wide: { width: 760, height: 390, play: playThrough },
+  flow: { play: onBothStages(playThrough) },
+  wide: { width: 760, height: 390, play: onBothStages(playThrough) },
   scenes: {
     async play(page, shoot) {
       for (const no of [0, 1, 2]) {
         await jump(page, 'play', no);
         await advance(page, 0.7, { turn: 0.3, rise: 0 });
         await shoot(`${no + 1}`);
+      }
+    },
+  },
+  select: {
+    // 記録なし・コイだけ・両方の 3 通りを、3 つの大きさで。音のボタンで遊びが始まらないか
+    async play(page, shoot, complain) {
+      const SAVED = { none: {}, koi: { koi: 83 }, both: { koi: 83, tuna: 754 } };
+      const SIZES = { tall: [390, 760], small: [320, 568], wide: [760, 390] };
+      for (const [size, [width, height]] of Object.entries(SIZES)) {
+        await page.setViewportSize({ width, height });
+        for (const [label, best] of Object.entries(SAVED)) {
+          await page.evaluate((saved) => {
+            localStorage.setItem('become-big-fish:save:v1', JSON.stringify(saved));
+          }, best);
+          await jump(page, 'select');
+          await advance(page, 4);
+          await page.waitForTimeout(100); // 画面の大きさが変わった分の描き直しを待つ
+          await advance(page, 0.02);
+          await shoot(`${size}-${label}`);
+        }
+        const [a, b] = [0, 1].map((i) => page.locator('.select .fish').nth(i).boundingBox());
+        const [koi, tuna] = [await a, await b];
+        if (koi.width * koi.height + tuna.width * tuna.height !== width * height)
+          complain(`${size}: 2 つのボタンの間にすき間がある`);
+        await page.locator('.select .sound-button').click();
+        if ((await screenOf(page)) !== 'select') complain(`${size}: 音のボタンで遊びが始まる`);
+        await page.locator('.select .sound-button').click();
       }
     },
   },
@@ -277,8 +337,8 @@ export const SCRIPTS = {
     },
   },
   twoFingers: {
-    // 1 本の指で泳いだまま、別の指でボタンを押せるか。滝のぼりと止める画面でも音を消せるか
-    async play(page, shoot, complain) {
+    // 1 本の指で泳いだまま、別の指でボタンを押せるか。最後の場面と止める画面でも音を消せるか
+    play: onBothStages(async (page, shoot, complain, stage) => {
       const cdp = await page.context().newCDPSession(page);
       await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 });
       const swim = { x: 150, y: 550, id: 1 };
@@ -291,7 +351,7 @@ export const SCRIPTS = {
         await touch('touchEnd', [thumb]); // 離す指だけを渡す
       };
       const label = () => page.locator('.sound-button').getAttribute('aria-label');
-      await jump(page, 'play');
+      await jump(page, 'play', 0, 0, stage);
       await advance(page, 0.5);
       await touch('touchStart', [swim]);
       await tap(page.locator('.sound-button'));
@@ -306,13 +366,14 @@ export const SCRIPTS = {
       if (!(await page.locator('.corner .sound-button').isVisible()))
         complain('音のボタンが戻らない');
       await touch('touchEnd', [swim]);
-      await jump(page, 'finale');
+      await jump(page, 'finale', 0, 0, stage);
       await advance(page, 4);
       await page.locator('.finale .sound-button').click();
-      if ((await label()) !== 'おとを だす') complain('滝のぼりで音を消せない');
-      if ((await screenOf(page)) !== 'finale') complain('音のボタンで滝のぼりが飛ぶ');
+      if ((await label()) !== 'おとを だす') complain('最後の場面で音を消せない');
+      if ((await screenOf(page)) !== 'finale') complain('音のボタンで最後の場面が飛ぶ');
       await shoot('finale');
-    },
+      await page.locator('.finale .sound-button').click();
+    }),
   },
   falls: {
     // 滝のぼり。終わりまで飛ばさずに見て、終わりの画面でも竜が動くか
@@ -378,8 +439,8 @@ export const SCRIPTS = {
   },
   skip: {
     // 芝居の始めに押しても飛ばず、後で押すと飛び、その指でそのまま曲がれるか
-    async play(page, _shoot, complain) {
-      await jump(page, 'intro', 1);
+    play: onBothStages(async (page, _shoot, complain, stage) => {
+      await jump(page, 'intro', 1, 0, stage);
       await advance(page, 0.5);
       await page.mouse.move(200, 500);
       await page.mouse.down();
@@ -392,33 +453,11 @@ export const SCRIPTS = {
       await page.evaluate(() => window.game.advance(1 / 60));
       if (!(await page.locator('.stick').isVisible())) complain('飛ばした指で操作できない');
       await page.mouse.up();
-    },
+    }),
   },
-  memory: {
-    // 場面を行き来しても、形・絵・シェーダーが増え続けないか
-    async play(page, _shoot, complain) {
-      const lap = async () => {
-        for (const no of [0, 1, 2]) {
-          await jump(page, 'play', no);
-          await advance(page, 0.1);
-        }
-        await jump(page, 'finale');
-        await advance(page, 9);
-        await jump(page, 'select');
-        await advance(page, 0.1);
-        return page.evaluate(() => {
-          const { memory, programs } = window.game.info;
-          return `形 ${memory.geometries}・絵 ${memory.textures}・シェーダー ${programs.length}`;
-        });
-      };
-      await lap();
-      const second = await lap();
-      for (let i = 3; i < 10; i++) await lap();
-      const last = await lap();
-      console.log(`memory: 2 周目 ${second} / 10 周目 ${last}`);
-      if (second !== last) complain('増え続けている');
-    },
-  },
+  // 数えるだけなので、早く終わるように小さい画面で行う
+  memory: { width: 200, height: 390, play: checkMemory('koi') },
+  memoryTuna: { width: 200, height: 390, play: checkMemory('tuna') },
   lost: {
     // 端末に 3D の描画を取り上げられても、返ったら続きから遊べるか
     play: onBothStages(async (page, shoot, complain, stage) => {
