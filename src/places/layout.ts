@@ -35,11 +35,13 @@ export function groundHeight(x: number, z: number): number {
   return waves + shore;
 }
 
+const nearGate = (x: number, z: number) => Math.hypot(x - GATE.x, z - GATE.z) < 6;
+/** 始めの所から門までの、まっすぐな道の上か */
+const onPath = (x: number, z: number, size: number) => x > 0 && Math.abs(z) < 2 + size;
+
 function blocksTheWay(x: number, z: number, size: number): boolean {
-  const nearGate = Math.hypot(x - GATE.x, z - GATE.z) < 6;
-  const onPath = x > 0 && Math.abs(z) < 2 + size;
   const inHide = HIDE_SPOTS.some(([u, w]) => Math.hypot(x - u, z - w) < 2.2 + size);
-  return nearGate || onPath || inHide;
+  return nearGate(x, z) || onPath(x, z, size) || inHide;
 }
 
 /** 石の大きさ。滝つぼでは、大きな石は岸の近くだけに置き、中を広く空ける */
@@ -75,8 +77,33 @@ function gatePosts(): Rock[] {
   return [1, -1].map((side) => [GATE.x, 0.8, GATE.z + side * GATE_HALF_WIDTH, 0.5] as const);
 }
 
-/** 場所の石・隠れ場所・門を決める。隠れ場所と門は、どの場所も同じ */
+/** 沖の水底の高さ。まわりは深い海へ落ちていく */
+export function seaGroundHeight(x: number, z: number): number {
+  const dunes = 0.28 * Math.sin(x * 0.32 + z * 0.12) + 0.14 * Math.sin(z * 0.6 - x * 0.2);
+  const outside = Math.max(0, Math.hypot(x, z) - 23);
+  return dunes - 0.12 * outside ** 1.7;
+}
+
+function placeSeaRock(rnd: Rnd): Rock {
+  for (;;) {
+    const angle = rnd() * Math.PI * 2;
+    const distance = 8 + rnd() * 15;
+    const size = 0.3 + rnd() ** 2 * 1.2;
+    const x = Math.cos(angle) * distance;
+    const z = Math.sin(angle) * distance;
+    if (nearGate(x, z) || onPath(x, z, size)) continue;
+    return [x, seaGroundHeight(x, z) + size * 0.2, z, size];
+  }
+}
+
+const SEAS: readonly PlaceId[] = ['morning-sea', 'day-sea', 'evening-sea'];
+
+/** 場所の石・隠れ場所・門を決める。門はどの場所も同じ。沖には、動かない隠れ場所がない */
 export function makeLayout(place: PlaceId, rnd: Rnd): Layout {
+  if (SEAS.includes(place)) {
+    const rocks = Array.from({ length: ROCK_COUNT }, () => placeSeaRock(rnd));
+    return { rocks: [...rocks, ...gatePosts()], hides: [], gate: { ...GATE } };
+  }
   const rocks = Array.from({ length: ROCK_COUNT }, () => placeRock(place, rnd));
   const hides: Hide[] = HIDE_SPOTS.map(([x, z]) => ({ x, z, r: HIDE_RADIUS }));
   const extra = place === 'river' ? logHits() : [];

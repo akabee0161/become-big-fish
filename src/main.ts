@@ -17,9 +17,9 @@ import {
 } from './rules/intro';
 import { seeded } from './rules/rnd';
 import { newScene, tick } from './rules/scene';
-import type { GameEvent, SceneState, StageConfig, StageId, Want } from './rules/types';
+import type { GameEvent, SceneState, StageId, Want } from './rules/types';
 import { loadBest, saveBest } from './save';
-import { KOI } from './stages/koi';
+import { STAGES } from './stages';
 import './style.css';
 import { createEnd } from './ui/end';
 import { type FinalePanel, createFinalePanel } from './ui/finale';
@@ -38,9 +38,6 @@ import { type SceneView, createSceneView } from './view/scene-view';
 const FINGER_SECONDS = 8;
 /** がけの岩や木の並びを決める種 */
 const FALLS_SEED = 10;
-
-/** ステージの表。マグロは、設定の表ができるまでコイを入れておく */
-const STAGES: Record<StageId, StageConfig> = { koi: KOI, tuna: KOI };
 
 /** 出来事ごとの効果音 */
 const EFFECT_OF: Partial<Record<GameEvent, EffectId>> = {
@@ -249,7 +246,7 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
 
   /** 芝居に出ていた赤い魚に、そのまま続きを泳がせる */
   function settleActor(state: SceneState): void {
-    const [hide] = state.layout.hides;
+    const [hide] = state.hides;
     if (state.config.kind === 'hide' && hide) {
       settleFoe(state, rescueAt(RESCUE_SECONDS, hide).hunter);
     } else settleFoe(state, scareAt(SCARE_SECONDS, state.me).foe);

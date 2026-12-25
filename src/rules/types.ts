@@ -27,14 +27,14 @@ export interface Hide {
   r: number;
 }
 
-/** 場所ごとの、石・隠れ場所・門の位置 */
+/** 場所ごとの、石・動かない隠れ場所・門の位置 */
 export interface Layout {
   rocks: Rock[];
   hides: Hide[];
   gate: { x: number; z: number };
 }
 
-export type PlaceId = 'pond' | 'river' | 'basin';
+export type PlaceId = 'pond' | 'river' | 'basin' | 'morning-sea' | 'day-sea' | 'evening-sea';
 
 /** 敵の強さ。warn・chase・rest・lead は秒、speed は自分の速さを 1 とした倍率 */
 export interface FoeTuning {
@@ -57,6 +57,8 @@ export interface SceneConfig {
   need: number;
   food: number;
   foes: number;
+  /** 泳ぎ回る小魚の群れの数。群れの中が隠れ場所になる */
+  shoals: number;
   /** 始めと、need 個食べた後の体の大きさ */
   from: number;
   to: number;
@@ -64,12 +66,16 @@ export interface SceneConfig {
 }
 
 export type StageId = 'koi' | 'tuna';
+export type FishId = 'white-koi' | 'red-koi' | 'tuna' | 'gold-tuna' | 'shark';
 
 export interface StageConfig {
   id: StageId;
   name: string;
   /** 遊びの進む速さ。コイを 1 とした倍率 */
   pace: number;
+  fish: { me: FishId; foe: FishId };
+  /** hunt で当てた敵の去り方。eaten: 食べられて消える／knocked: 飛ばされて逃げる */
+  foeExit: 'eaten' | 'knocked';
   scenes: readonly [SceneConfig, SceneConfig, SceneConfig];
 }
 
@@ -99,6 +105,8 @@ export type GameEvent = 'eat' | 'eatfoe' | 'open' | 'seen' | 'lost' | 'bite' | '
 export interface SceneState {
   config: SceneConfig;
   layout: Layout;
+  /** 今の隠れ場所。動かない物と、泳ぎ回る群れの両方 */
+  hides: Hide[];
   me: Fish;
   food: Food[];
   foes: Foe[];

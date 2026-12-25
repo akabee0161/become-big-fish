@@ -7,12 +7,16 @@ import { flatDistance } from '../src/rules/body';
 import { seeded } from '../src/rules/rnd';
 import { newScene, tick } from '../src/rules/scene';
 import { clamp, wrap } from '../src/rules/swim';
-import type { Rnd, SceneConfig, SceneState, Want } from '../src/rules/types';
-import { KOI } from '../src/stages/koi';
+import type { Rnd, SceneConfig, SceneState, StageConfig, StageId, Want } from '../src/rules/types';
+import { STAGES } from '../src/stages';
 
 const DT = 1 / 30;
-/** 場面と遊び方ごとの回数。`npm run bot -- 400` で増やせる */
-const PLAYS = Math.max(1, Math.trunc(Number(process.argv[2])) || 40);
+/** 場面と遊び方ごとの回数。`npm run bot -- 400 tuna` のように、回数とステージを選べる */
+const PLAYS =
+  process.argv
+    .slice(2)
+    .map((arg) => Math.trunc(Number(arg)))
+    .find((count) => count >= 1) ?? 40;
 const THINK_SECONDS = 0.5;
 const LIMIT_SECONDS = 400;
 
@@ -75,7 +79,8 @@ function think(state: SceneState, style: Style, rnd: Rnd): Want | null {
   return { turn: clamp(-angle * 1.4 + noise, -1, 1), rise: clamp(rise, -1, 1) };
 }
 
-function play(config: SceneConfig, style: Style, rnd: Rnd): Result {
+/** pace はステージの速さ。秒は、実際にかかる時間で数える */
+function play(config: SceneConfig, pace: number, style: Style, rnd: Rnd): Result {
   const layout = makeLayout(config.place, rnd);
   const result: Result = { arrived: false, seconds: 0, bites: 0, tries: 1 };
   let state = newScene(config, layout, rnd);
@@ -88,7 +93,7 @@ function play(config: SceneConfig, style: Style, rnd: Rnd): Result {
       want = think(state, style, rnd);
     }
     result.seconds += DT;
-    const events = tick(state, want, DT, rnd);
+    const events = tick(state, want, DT * pace, rnd);
     result.bites += events.filter((event) => event === 'bite').length;
     if (state.over === 'next') return { ...result, arrived: true };
     if (state.over === 'lose') {
@@ -105,26 +110,36 @@ function middle(values: number[]): number {
 
 const STYLE_NAMES: Record<Style, string> = { run: '逃げる', ignore: '無視' };
 
-console.log(
-  '| 場面 | 遊び方 | 着いた | 秒（中央） | 秒（最長） | かまれた（中央） | かまれた（最大） | やり直した回 |',
-);
-console.log('|---|---|---|---|---|---|---|---|');
-KOI.scenes.forEach((config, index) => {
-  for (const style of ['run', 'ignore'] as const) {
-    const rnd = seeded(index + 1);
-    const results = Array.from({ length: PLAYS }, () => play(config, style, rnd));
-    const seconds = results.map((r) => r.seconds);
-    const bites = results.map((r) => r.bites);
-    const cells = [
-      index + 1,
-      STYLE_NAMES[style],
-      `${results.filter((r) => r.arrived).length}/${PLAYS}`,
-      Math.round(middle(seconds)),
-      Math.round(Math.max(...seconds)),
-      middle(bites),
-      Math.max(...bites),
-      results.filter((r) => r.tries > 1).length,
-    ];
-    console.log(`| ${cells.join(' | ')} |`);
-  }
-});
+function printTable({ scenes, pace }: StageConfig): void {
+  console.log(
+    '| 場面 | 遊び方 | 着いた | 秒（中央） | 秒（最長） | かまれた（中央） | かまれた（最大） | やり直した回 |',
+  );
+  console.log('|---|---|---|---|---|---|---|---|');
+  scenes.forEach((config, index) => {
+    for (const style of ['run', 'ignore'] as const) {
+      const rnd = seeded(index + 1);
+      const results = Array.from({ length: PLAYS }, () => play(config, pace, style, rnd));
+      const seconds = results.map((r) => r.seconds);
+      const bites = results.map((r) => r.bites);
+      const cells = [
+        index + 1,
+        STYLE_NAMES[style],
+        `${results.filter((r) => r.arrived).length}/${PLAYS}`,
+        Math.round(middle(seconds)),
+        Math.round(Math.max(...seconds)),
+        middle(bites),
+        Math.max(...bites),
+        results.filter((r) => r.tries > 1).length,
+      ];
+      console.log(`| ${cells.join(' | ')} |`);
+    }
+  });
+}
+
+const wanted = process.argv.slice(2).find((arg) => arg in STAGES) as StageId | undefined;
+if (wanted) printTable(STAGES[wanted]);
+else {
+  printTable(STAGES.koi);
+  console.log(`\n${STAGES.tuna.name}\n`);
+  printTable(STAGES.tuna);
+}

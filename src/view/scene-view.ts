@@ -232,7 +232,7 @@ export function createSceneView(
     updateIntro(state, at, dt) {
       path.mesh.visible = false;
       pointer.mesh.visible = false;
-      const [hide] = layout.hides;
+      const [hide] = state.hides;
       if (config.kind === 'hide' && hide) drawRescue(state, hide, at, dt);
       else drawScare(state, at, dt);
     },

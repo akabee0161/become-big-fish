@@ -1,6 +1,8 @@
+import { makeLayout } from '../places/layout';
 import { KOI } from '../stages/koi';
 import { seeded } from './rnd';
 import { HEARTS, SAFE_SECONDS, newScene, sizeOf, tick } from './scene';
+import { shoalsAt } from './shoal';
 import type { Foe, GameEvent, Layout, SceneState, Want } from './types';
 
 const DT = 1 / 60;
@@ -190,4 +192,36 @@ it('同じ種なら、100 秒進めても同じ結果になる', () => {
   };
   expect(play(5)).toEqual(play(5));
   expect(play(5)).not.toEqual(play(6));
+});
+
+describe('泳ぎ回る群れ', () => {
+  const SHOALS = { ...HIDE, shoals: 4 };
+
+  it('新しく始めた場面の群れは、いつも同じ所から始まる', () => {
+    expect(make(SHOALS).state.hides).toEqual(shoalsAt(4, 0));
+  });
+
+  it('群れの中では見失われる。群れが離れると、隠れていない扱いに戻る', () => {
+    const { state, run } = make(SHOALS);
+    state.food = [];
+    state.foes = [];
+    const spot = { ...(state.hides[0] ?? { x: 0, z: 0 }) };
+    const stay = () => Object.assign(state.me, { x: spot.x, z: spot.z });
+    stay();
+    run(DT);
+    expect(state.hidden).toBe(true);
+    for (let i = 0; i < 60 * 20 && state.hidden; i++) {
+      stay();
+      run(DT);
+    }
+    expect(state.hidden).toBe(false);
+  });
+
+  it('コイの隠れ場所は、時間がたっても動かない', () => {
+    const layout = makeLayout('river', seeded(1));
+    const { state, run } = make(HIDE, layout);
+    expect(state.hides).toEqual(layout.hides);
+    run(3);
+    expect(state.hides).toEqual(layout.hides);
+  });
 });

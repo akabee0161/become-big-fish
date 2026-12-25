@@ -1,5 +1,6 @@
 import { distance, flatDistance, mouthOf, mySpeed, sizeOf } from './body';
 import { calmDown, moveFoe, newFoe } from './foe';
+import { shoalsAt } from './shoal';
 import { WORLD, startFish, swim } from './swim';
 import type { Food, GameEvent, Layout, Rnd, SceneConfig, SceneState, Want } from './types';
 
@@ -12,10 +13,16 @@ const FOOD_SECONDS = 5;
 /** まっすぐ泳ぐだけで食べられる、最初のエサ */
 const FIRST_FOOD = { x: 4, y: 2, z: 0 } as const;
 
+const hidesAt = (config: SceneConfig, layout: Layout, time: number) => [
+  ...layout.hides,
+  ...shoalsAt(config.shoals, time),
+];
+
 export function newScene(config: SceneConfig, layout: Layout, rnd: Rnd): SceneState {
   const state: SceneState = {
     config,
     layout,
+    hides: hidesAt(config, layout, 0),
     me: startFish(),
     food: [],
     foes: Array.from({ length: config.foes }, (_, i) => newFoe(i)),
@@ -119,9 +126,10 @@ export function tick(state: SceneState, want: Want | null, dt: number, rnd: Rnd)
   if (state.over) return [];
   state.time += dt;
   state.safe = Math.max(0, state.safe - dt);
+  state.hides = hidesAt(state.config, state.layout, state.time);
   const { me, layout, config } = state;
   swim(me, want, layout.rocks, dt, mySpeed(state), 0.45 * sizeOf(state));
-  state.hidden = config.kind === 'hide' && layout.hides.some((h) => flatDistance(me, h) < h.r);
+  state.hidden = config.kind === 'hide' && state.hides.some((h) => flatDistance(me, h) < h.r);
   if (state.open && inGate(state)) {
     state.over = 'next';
     return ['next'];

@@ -25,6 +25,28 @@ describe.each(['pond', 'river', 'basin'] as const)('%s', (place) => {
   });
 });
 
+describe.each(['morning-sea', 'day-sea', 'evening-sea'] as const)('%s', (place) => {
+  const layouts = Array.from({ length: 20 }, (_, i) => makeLayout(place, seeded(i + 1)));
+
+  it('門までの直線に石がない', () => {
+    for (const { rocks } of layouts) {
+      for (const [x, , z, r] of rocks) expect(x + r <= 0 || Math.abs(z) - r >= 2).toBe(true);
+    }
+  });
+
+  it('門のまわり 6 に、石の中心がない（門の柱を除く）', () => {
+    for (const layout of layouts) {
+      const stones = rocksToDraw(layout);
+      expect(stones).toHaveLength(34);
+      for (const { x, z } of stones) expect(Math.hypot(x - 16, z)).toBeGreaterThanOrEqual(6);
+    }
+  });
+
+  it('沖には動かない隠れ場所がない', () => {
+    for (const { hides } of layouts) expect(hides).toEqual([]);
+  });
+});
+
 it('滝つぼの大きな石は、岸の近くだけにある', () => {
   for (let seed = 1; seed <= 20; seed++) {
     const { rocks } = makeLayout('basin', seeded(seed));
