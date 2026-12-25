@@ -2,8 +2,8 @@
 const advance = (page, seconds, want = null) =>
   page.evaluate(([s, w]) => window.game.advance(s, w), [seconds, want]);
 
-const jump = (page, screen, scene = 0, seconds = 0) =>
-  page.evaluate((args) => window.game.jump(...args), [screen, scene, seconds]);
+const jump = (page, screen, scene = 0, seconds = 0, stage = 'koi') =>
+  page.evaluate((args) => window.game.jump(...args), [screen, scene, seconds, stage]);
 
 const screenOf = (page) => page.evaluate(() => window.game.flow().screen);
 
@@ -127,6 +127,23 @@ export const SCRIPTS = {
           await shoot(`${id}-${label}`);
         }
       }
+    },
+  },
+  tunaScenes: {
+    async play(page, shoot) {
+      for (const no of [0, 1, 2]) {
+        await jump(page, 'play', no, 0, 'tuna');
+        await advance(page, 0.7, { turn: 0.3, rise: 0 });
+        await shoot(`${no + 1}`);
+      }
+      // 門が開いたときの光の道と、夕方の海での「！」
+      await jump(page, 'play', 0, 0, 'tuna');
+      await page.evaluate(() => Object.assign(window.game.state(), { open: true, got: 8 }));
+      await advance(page, 1);
+      await shoot('path');
+      await jump(page, 'intro', 2, 0, 'tuna');
+      await advance(page, 0.4);
+      await shoot('mark');
     },
   },
   gate: {
