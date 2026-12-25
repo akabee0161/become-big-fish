@@ -76,6 +76,8 @@ export interface StageConfig {
   fish: { me: FishId; foe: FishId };
   /** hunt で当てた敵の去り方。eaten: 食べられて消える／knocked: 飛ばされて逃げる */
   foeExit: 'eaten' | 'knocked';
+  /** 最後の場面。falls: 滝のぼり／jump: 夕日へのジャンプ */
+  finale: 'falls' | 'jump';
   scenes: readonly [SceneConfig, SceneConfig, SceneConfig];
 }
 

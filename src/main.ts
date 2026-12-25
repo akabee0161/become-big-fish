@@ -2,7 +2,9 @@ import type * as THREE from 'three';
 import type { EffectId, SongId } from './audio/songs';
 import { createSound, initAudio } from './audio/sound';
 import { stepSeconds } from './clock';
-import { FALLS_TIMES, type Finale, createKoiFalls } from './finales/koi-falls';
+import type { Finale } from './finales/finale';
+import { createKoiFalls } from './finales/koi-falls';
+import { createTunaJump } from './finales/tuna-jump';
 import { type Flow, type FlowEvent, START, advance } from './flow';
 import { createFpsLog } from './fps';
 import { createInput } from './input';
@@ -37,8 +39,9 @@ import { type SceneView, createSceneView } from './view/scene-view';
 
 /** 指の絵を見せる長さ */
 const FINGER_SECONDS = 8;
-/** がけの岩や木の並びを決める種 */
-const FALLS_SEED = 10;
+/** 最後の場面の、岩や雲の並びを決める種 */
+const FINALE_SEED = 10;
+const FINALES = { falls: createKoiFalls, jump: createTunaJump } as const;
 
 /** 出来事ごとの効果音 */
 const EFFECT_OF: Partial<Record<GameEvent, EffectId>> = {
@@ -93,7 +96,7 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
   const stage = () => STAGES[flow.stage];
   let lobby: LobbyView | undefined;
   let playing: Playing | undefined;
-  /** 滝のぼり。終わりの画面の後ろでも動き続ける */
+  /** 最後の場面。終わりの画面の後ろでも動き続ける */
   let finale: Finale | undefined;
   let finalePanel: FinalePanel | undefined;
   const view = () => finale ?? playing?.view ?? lobby;
@@ -158,7 +161,7 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
   }
 
   function openFinale(): Finale {
-    const next = createKoiFalls(renderer, seeded(FALLS_SEED));
+    const next = FINALES[stage().finale](renderer, seeded(FINALE_SEED));
     closeScene();
     lobby?.dispose();
     lobby = undefined;
@@ -281,8 +284,11 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
     if (finale) {
       const { flash, ended } = finale.update(dt);
       finalePanel?.setFlash(flash);
-      const changed = onScreen >= FALLS_TIMES.flash && onScreen - dt < FALLS_TIMES.flash;
-      if (flow.screen === 'finale' && changed) sound.effect('dragon');
+      if (flow.screen === 'finale') {
+        for (const { at, effect } of finale.cues) {
+          if (at > onScreen - dt && at <= onScreen) sound.effect(effect);
+        }
+      }
       if (ended) dispatch({ type: 'finaleEnd' });
       return;
     }

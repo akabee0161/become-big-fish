@@ -109,6 +109,17 @@ async function playThrough(page, shoot, complain) {
   await see('record', 0.5);
 }
 
+async function watchJump(page, shoot, complain) {
+  await jump(page, 'finale', 0, 0, 'tuna');
+  let now = 0;
+  for (const at of [1, 3.4, 4.2, 4.9, 5.5, 6, 7.6, 10, 13, 20]) {
+    await advance(page, at - now);
+    now = at;
+    await shoot(String(at));
+  }
+  if ((await screenOf(page)) !== 'end') complain('終わりの画面にならない');
+}
+
 export const SCRIPTS = {
   flow: { play: playThrough },
   wide: { width: 760, height: 390, play: playThrough },
@@ -329,6 +340,9 @@ export const SCRIPTS = {
       await shoot('10.5');
     },
   },
+  // 夕日へのジャンプ。終わりまで飛ばさずに見て、終わりの画面でも跳び続けるか
+  jump: { play: watchJump },
+  jumpWide: { width: 760, height: 390, play: watchJump },
   sound: {
     // 本物の音源で、曲が鳴り、消して、また出せるか
     async play(page, shoot, complain) {

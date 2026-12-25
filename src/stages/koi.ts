@@ -42,5 +42,6 @@ export const KOI: StageConfig = {
   pace: 1,
   fish: { me: 'white-koi', foe: 'red-koi' },
   foeExit: 'eaten',
+  finale: 'falls',
   scenes: [POND, RIVER, BASIN],
 };

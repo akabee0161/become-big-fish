@@ -7,17 +7,8 @@ import { koiSkin } from '../models/koi-skin';
 import { makeRockShape } from '../places/common';
 import type { Rnd } from '../rules/types';
 import { fitToWindow } from '../view/renderer';
-
-/** 段階の最後の、見るだけの場面 */
-export interface Finale {
-  /** flash は画面を白くする強さ（0〜1）。ended の後も、呼べば景色は動き続ける */
-  update(dt: number): { flash: number; ended: boolean };
-  render(): void;
-  resize(): void;
-  /** 最後まで飛ばす */
-  skip(): void;
-  dispose(): void;
-}
+import type { Finale } from './finale';
+import { makePuffs } from './puffs';
 
 /** 滝に跳び込む・頂上に着く・竜に変わる・終わる時刻 */
 export const FALLS_TIMES = { leap: 1.3, climb: 7, flash: 8.1, end: 14.5 } as const;
@@ -225,33 +216,6 @@ function makeWater(rnd: Rnd) {
   };
 }
 
-type Seed = [a: number, b: number, c: number, d: number];
-interface PuffLook {
-  count: number;
-  size: number;
-  opacity: number;
-  color?: string;
-}
-
-/** しぶきや光の粒。粒の場所は、粒ごとの種から place が決める */
-function makePuffs(look: PuffLook, map: THREE.Texture, rnd: Rnd) {
-  const { count, size, opacity, color = '#fff' } = look;
-  const seeds = Array.from({ length: count }, (): Seed => [rnd(), rnd(), rnd(), rnd()]);
-  const position = new THREE.BufferAttribute(new Float32Array(count * 3), 3);
-  const mesh = new THREE.Points(
-    new THREE.BufferGeometry().setAttribute('position', position),
-    new THREE.PointsMaterial({ map, color, size, transparent: true, opacity, depthWrite: false }),
-  );
-  mesh.frustumCulled = false;
-  return {
-    mesh,
-    update(place: (seed: Seed) => readonly [number, number, number]) {
-      seeds.forEach((seed, i) => position.setXYZ(i, ...place(seed)));
-      position.needsUpdate = true;
-    },
-  };
-}
-
 /** 雲。行ったり来たりさせ、長く見ていても画面から出ていかないようにする */
 function makeClouds(map: THREE.Texture, rnd: Rnd) {
   const material = new THREE.SpriteMaterial({ map, opacity: 0.75, depthWrite: false });
@@ -334,6 +298,7 @@ export function createKoiFalls(renderer: THREE.WebGLRenderer, rnd: Rnd): Finale 
   }
 
   const finale: Finale = {
+    cues: [{ at: FLASH, effect: 'dragon' }],
     update(dt) {
       time += dt;
       const at = koiAt(Math.min(time, FLASH));
