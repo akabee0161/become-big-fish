@@ -131,7 +131,7 @@ export function makePointer() {
   return {
     mesh,
     update(state: SceneState, size: number, time: number) {
-      const goal = state.open ? undefined : nearestGoal(state);
+      const goal = state.open || state.over ? undefined : nearestGoal(state);
       mesh.visible = !!goal && goal.distance > 6.5;
       if (!goal || !mesh.visible) return;
       const { me } = state;

@@ -27,7 +27,7 @@ const browser = await chromium.launch({
 let failed = false;
 
 async function run(name) {
-  const { width = 390, height = 760, live = false, before, play } = SCRIPTS[name];
+  const { width = 390, height = 760, live = false, broken = false, before, play } = SCRIPTS[name];
   const page = await browser.newPage({ viewport: { width, height } });
   const complain = (text) => {
     failed = true;
@@ -35,7 +35,7 @@ async function run(name) {
   };
   page.on('pageerror', (error) => complain(error.message));
   page.on('console', (message) => {
-    if (message.type() === 'error') complain(message.text());
+    if (message.type() === 'error' && !broken) complain(message.text());
   });
   const shoot = async (label) => {
     await page.screenshot({ path: `${out}${name}${label ? `-${label}` : ''}.png` });
@@ -45,8 +45,8 @@ async function run(name) {
   try {
     if (before) await page.addInitScript(before);
     await page.goto(url);
-    await page.waitForFunction(() => window.game, null, { timeout: 15_000 });
-    if (!live) await page.evaluate(() => window.game.pause());
+    if (!broken) await page.waitForFunction(() => window.game, null, { timeout: 15_000 });
+    if (!live && !broken) await page.evaluate(() => window.game.pause());
     await play(page, shoot, complain);
   } catch (error) {
     complain(error.message);

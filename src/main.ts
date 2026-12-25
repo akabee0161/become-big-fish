@@ -1,21 +1,39 @@
 import type * as THREE from 'three';
 import { stepSeconds } from './clock';
+import { type Flow, type FlowEvent, START, advance } from './flow';
 import { createInput } from './input';
 import { makeLayout } from './places/layout';
 import { RESCUE_SECONDS, SCARE_SECONDS, rescueAt, scareAt, settleFoe } from './rules/intro';
 import { newScene, tick } from './rules/scene';
 import type { SceneState, Want } from './rules/types';
+import { loadBest, saveBest } from './save';
 import { KOI } from './stages/koi';
 import './style.css';
+import { createEnd } from './ui/end';
 import { type Hud, createHud } from './ui/hud';
+import { createRetry } from './ui/retry';
+import { createSelect } from './ui/select';
+import { createTitle } from './ui/title';
+import { type LobbyView, createLobbyView } from './view/lobby-view';
 import { createRenderer } from './view/renderer';
 import { type SceneView, createSceneView } from './view/scene-view';
 
+/** 指の絵を見せる長さ */
 const FINGER_SECONDS = 8;
+/** 滝のぼりができるまでの、白く光るだけの場面の長さ */
+const FLASH_SECONDS = 1;
+
+/** 遊んでいる場面 1 つ分 */
+interface Playing {
+  state: SceneState;
+  view: SceneView;
+  hud: Hud;
+}
 
 const app = document.querySelector<HTMLElement>('#app');
 if (!app) throw new Error('#app がない');
 const canvas = document.createElement('canvas');
+canvas.setAttribute('aria-label', 'さかなが およぐ みずの なか');
 app.append(canvas);
 const renderer = createRenderer(canvas);
 if (renderer) start(app, renderer);
@@ -24,85 +42,187 @@ else app.innerHTML = '<p class="message">このブラウザでは あそべま�
 function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
   const input = createInput(canvas);
   const rnd = Math.random;
-  let no = 0;
-  let state: SceneState;
-  let view: SceneView | undefined;
-  let hud: Hud | undefined;
-  let intro: number | null = null;
+  const storage = () => window.localStorage;
+  let flow = START;
+  let lobby: LobbyView | undefined;
+  let playing: Playing | undefined;
+  /** 今の画面に入ってからの秒数 */
+  let onScreen = 0;
+  let panel: HTMLElement | undefined;
 
-  function load(next: number, withIntro = true): void {
-    const config = KOI.scenes[next];
-    if (!config) return;
-    no = next;
+  function dispatch(event: FlowEvent): void {
+    const before = flow;
+    flow = advance(flow, event);
+    if (flow.screen !== before.screen || flow.scene !== before.scene) enter(before);
+  }
+  const tap = () => dispatch({ type: 'tap' });
+
+  function showPanel(next?: HTMLElement): void {
+    panel?.remove();
+    panel = next;
+    if (!next) return;
+    app.append(next);
+    next.querySelector('button')?.focus({ preventScroll: true });
+  }
+
+  function closeScene(): void {
+    playing?.view.dispose();
+    playing?.hud.root.remove();
+    playing = undefined;
+  }
+
+  /** 場面を始めから作る。やり直しでは、石や隠れ場所の位置を変えない */
+  function openScene(layout?: SceneState['layout']): Playing {
+    lobby?.dispose();
+    lobby = undefined;
+    closeScene();
+    const config = KOI.scenes[flow.scene];
+    const state = newScene(config, layout ?? makeLayout(config.place, rnd), rnd);
+    playing = { state, view: createSceneView(renderer, state, rnd), hud: createHud(state) };
+    app.append(playing.hud.root);
+    return playing;
+  }
+
+  function openLobby(mode: 'title' | 'select'): void {
+    closeScene();
+    lobby ??= createLobbyView(renderer);
+    lobby.setMode(mode);
+  }
+
+  function enter(before: Flow): void {
+    onScreen = 0;
     input.reset();
-    view?.dispose();
-    hud?.root.remove();
-    state = newScene(config, makeLayout(config.place, rnd), rnd);
-    view = createSceneView(renderer, state, rnd);
-    hud = createHud(state);
-    app.append(hud.root);
-    intro = withIntro && config.kind !== 'eat' ? 0 : null;
-    if (withIntro && config.kind === 'eat') {
-      hud.showFinger();
-      input.onFirstMove(() => hud?.hideFinger());
+    switch (flow.screen) {
+      case 'title':
+        openLobby('title');
+        showPanel(createTitle(tap));
+        break;
+      case 'select':
+        openLobby('select');
+        showPanel(createSelect(loadBest(storage), () => dispatch({ type: 'pick', stage: 'koi' })));
+        break;
+      case 'intro':
+        openScene();
+        showPanel();
+        break;
+      case 'play':
+        enterPlay(before);
+        break;
+      case 'retry':
+        playing?.hud.root.classList.add('quiet');
+        showPanel(createRetry(tap));
+        break;
+      case 'finale': {
+        const flash = document.createElement('div');
+        flash.className = 'flash';
+        showPanel(flash);
+        break;
+      }
+      case 'end':
+        enterEnd();
+        break;
     }
   }
 
-  function endIntro(): void {
+  function enterPlay(before: Flow): void {
+    showPanel();
+    if (before.screen === 'intro' && playing) {
+      settleActor(playing.state);
+      return;
+    }
+    const { hud } = openScene(before.screen === 'retry' ? playing?.state.layout : undefined);
+    if (flow.scene !== 0 || before.screen === 'retry') return;
+    hud.showFinger();
+    input.onFirstMove(() => hud.hideFinger());
+  }
+
+  function enterEnd(): void {
+    openLobby('select');
+    const old = loadBest(storage).koi;
+    saveBest(storage, 'koi', flow.seconds);
+    showPanel(createEnd(flow.seconds, old === undefined || flow.seconds < old, tap));
+  }
+
+  /** 芝居に出ていた赤い魚に、そのまま続きを泳がせる */
+  function settleActor(state: SceneState): void {
     const [hide] = state.layout.hides;
     if (state.config.kind === 'hide' && hide) {
       settleFoe(state, rescueAt(RESCUE_SECONDS, hide).hunter);
     } else settleFoe(state, scareAt(SCARE_SECONDS, state.me).foe);
-    intro = null;
-    input.reset();
+  }
+
+  function stepPlay({ state, view, hud }: Playing, dt: number, want: Want | null): void {
+    dispatch({ type: 'tick', dt });
+    const events = tick(state, want, dt, rnd);
+    view.update(state, events, dt);
+    hud.react(events);
+    if (state.time > FINGER_SECONDS) hud.hideFinger();
+    hud.update(state, view, input.touch());
+    if (state.over) dispatch({ type: state.over });
+  }
+
+  function stepIntro({ state, view, hud }: Playing, dt: number): void {
+    view.updateIntro(state, onScreen, dt);
+    hud.update(state, view, null);
+    const length = state.config.kind === 'hide' ? RESCUE_SECONDS : SCARE_SECONDS;
+    if (onScreen >= length) dispatch({ type: 'introEnd' });
   }
 
   function step(dt: number, want: Want | null): void {
-    if (!view || !hud) return;
-    if (intro !== null) {
-      intro += dt;
-      view.updateIntro(state, intro, dt);
-      if (intro >= (state.config.kind === 'hide' ? RESCUE_SECONDS : SCARE_SECONDS)) endIntro();
-    } else {
-      const events = tick(state, want, dt, rnd);
-      view.update(state, events, dt);
-      hud.react(events);
-      if (state.time > FINGER_SECONDS) hud.hideFinger();
-    }
-    hud.update(state, view, input.touch());
-    if (state.over === 'next') load((no + 1) % KOI.scenes.length);
-    if (state.over === 'lose') load(no, false);
+    onScreen += dt;
+    lobby?.update(dt);
+    if (flow.screen === 'finale' && onScreen >= FLASH_SECONDS) dispatch({ type: 'finaleEnd' });
+    if (!playing) return;
+    if (flow.screen === 'play') stepPlay(playing, dt, want);
+    else if (flow.screen === 'intro') stepIntro(playing, dt);
+    else playing.view.update(playing.state, [], dt);
   }
+
+  const render = () => (playing?.view ?? lobby)?.render();
 
   let lastMs = performance.now();
   const frame = (nowMs: number) => {
-    step(stepSeconds(nowMs, lastMs), input.read());
+    const dt = stepSeconds(nowMs, lastMs);
     lastMs = nowMs;
-    view?.render();
+    step(dt, input.read());
+    render();
   };
   const run = () => {
     lastMs = performance.now();
     renderer.setAnimationLoop(frame);
   };
-  document.addEventListener('visibilitychange', () => {
+  const pause = () => {
     input.reset();
-    if (document.hidden) renderer.setAnimationLoop(null);
-    else run();
-  });
+    renderer.setAnimationLoop(null);
+  };
+  document.addEventListener('visibilitychange', () => (document.hidden ? pause() : run()));
+  window.addEventListener('resize', () => (playing?.view ?? lobby)?.resize());
   canvas.addEventListener('pointerdown', () => {
-    if (intro !== null) endIntro();
+    if (flow.screen === 'intro') tap();
   });
-  window.addEventListener('resize', () => view?.resize());
-  load(0);
+  window.addEventListener('keydown', ({ key }) => {
+    if (flow.screen === 'intro' && (key === 'Enter' || key === ' ')) tap();
+  });
+  enter(START);
   run();
 
   if (new URLSearchParams(location.search).has('debug')) {
-    const advance = (seconds: number, want: Want | null = null) => {
-      for (let i = 0; i < Math.round(seconds * 60); i++) step(1 / 60, want);
-      view?.render();
+    const jump = (screen: Flow['screen'], scene: Flow['scene'] = 0, seconds = 0) => {
+      flow = { screen, scene, seconds };
+      enter({ screen: 'select', scene: 0, seconds: 0 });
     };
-    const pause = () => renderer.setAnimationLoop(null);
-    const read = () => state;
-    Object.assign(window, { game: { advance, load, pause, state: read, info: renderer.info } });
+    const play = (seconds: number, want: Want | null = null) => {
+      for (let i = 0; i < Math.round(seconds * 60); i++) step(1 / 60, want);
+      render();
+    };
+    const game = {
+      advance: play,
+      jump,
+      pause,
+      state: () => playing?.state,
+      flow: () => flow,
+      info: renderer.info,
+    };
+    Object.assign(window, { game });
   }
 }

@@ -202,3 +202,136 @@ canvas {
     transform: translateY(60px);
   }
 }
+/* 画面ごとの重ね物 */
+.panel {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: max(9vh, 20px) 16px max(8vh, 20px);
+  pointer-events: none;
+}
+.panel button {
+  pointer-events: auto;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.panel button:focus-visible {
+  outline: 4px solid #fff;
+  outline-offset: 4px;
+}
+.panel h1,
+.panel h2,
+.panel p {
+  margin: 0;
+}
+.panel h1 {
+  font-size: min(17vw, 17vh, 84px);
+  line-height: 1.15;
+  text-align: center;
+  color: #fff;
+  -webkit-text-stroke: 10px #1d5b4e;
+  paint-order: stroke fill;
+}
+.round {
+  width: clamp(80px, 22vmin, 112px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #ffb43c;
+  box-shadow: 0 5px 0 #b56a10;
+}
+.round:active {
+  translate: 0 4px;
+  box-shadow: 0 1px 0 #b56a10;
+}
+.icon {
+  display: block;
+  fill: #2a1a08;
+}
+.icon .line {
+  fill: none;
+  stroke: #2a1a08;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+.round .icon {
+  width: 62%;
+  margin: auto;
+}
+.clock {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.clock .icon {
+  width: 32px;
+  height: 32px;
+}
+.clock .icon .line {
+  stroke: currentColor;
+}
+.select .fish {
+  position: absolute;
+  inset: 22% 4% 30%;
+  border-radius: 40px;
+  background: transparent;
+}
+.select .name {
+  margin-top: auto;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 12px 34px;
+  border-radius: 24px;
+  background: #0f362fd0;
+}
+.select h2 {
+  font-size: 34px;
+  line-height: 1.2;
+}
+.retry {
+  justify-content: flex-end;
+}
+.retry .round {
+  animation: arrive 0.3s 1s backwards;
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+    visibility: hidden;
+  }
+}
+.end .result {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 18px 34px;
+  border-radius: 24px;
+  background: #0f362fd0;
+}
+.end .result .clock {
+  font-size: 44px;
+}
+.icon.crown {
+  width: 76px;
+  fill: #ffd84a;
+}
+.flash {
+  position: fixed;
+  inset: 0;
+  background: #fffbe6;
+  pointer-events: none;
+}
+.hud.quiet > :not(.top) {
+  display: none;
+}

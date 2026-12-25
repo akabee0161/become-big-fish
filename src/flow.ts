@@ -1,0 +1,54 @@
+export type Screen = 'title' | 'select' | 'intro' | 'play' | 'retry' | 'finale' | 'end';
+
+export interface Flow {
+  screen: Screen;
+  scene: 0 | 1 | 2;
+  /** 遊んでいた秒数。芝居とやり直しの画面の間は増えない */
+  seconds: number;
+}
+
+export type FlowEvent =
+  | { type: 'tap' }
+  | { type: 'pick'; stage: 'koi' }
+  | { type: 'introEnd' }
+  | { type: 'tick'; dt: number }
+  | { type: 'lose' }
+  | { type: 'next' }
+  | { type: 'finaleEnd' };
+
+export const START: Flow = { screen: 'title', scene: 0, seconds: 0 };
+
+function advancePlay(flow: Flow, event: FlowEvent): Flow {
+  switch (event.type) {
+    case 'tick':
+      return { ...flow, seconds: flow.seconds + event.dt };
+    case 'lose':
+      return { ...flow, screen: 'retry' };
+    case 'next':
+      if (flow.scene === 2) return { ...flow, screen: 'finale' };
+      return { ...flow, screen: 'intro', scene: flow.scene === 0 ? 1 : 2 };
+    default:
+      return flow;
+  }
+}
+
+/** 画面の移り変わり。今の画面で意味のない出来事は、同じ flow を返す */
+export function advance(flow: Flow, event: FlowEvent): Flow {
+  const { type } = event;
+  switch (flow.screen) {
+    case 'title':
+      return type === 'tap' ? { ...flow, screen: 'select' } : flow;
+    case 'select':
+      return type === 'pick' ? { screen: 'play', scene: 0, seconds: 0 } : flow;
+    case 'intro':
+      return type === 'introEnd' || type === 'tap' ? { ...flow, screen: 'play' } : flow;
+    case 'play':
+      return advancePlay(flow, event);
+    case 'retry':
+      return type === 'tap' ? { ...flow, screen: 'play' } : flow;
+    case 'finale':
+      return type === 'finaleEnd' ? { ...flow, screen: 'end' } : flow;
+    case 'end':
+      return type === 'tap' ? { ...flow, screen: 'select' } : flow;
+  }
+}

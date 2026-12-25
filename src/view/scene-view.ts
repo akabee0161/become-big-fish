@@ -3,9 +3,11 @@ import { type FishModel, makeKoi } from '../models/koi';
 import { makePlace } from '../places';
 import { type Actor, RESCUE_SECONDS, rescueAt, scareAt } from '../rules/intro';
 import { sizeOf } from '../rules/scene';
+import { moveForward } from '../rules/swim';
 import type { Fish, Foe, GameEvent, Hide, Rnd, SceneState } from '../rules/types';
 import { createFollowCamera } from './camera';
 import { disposeTree } from './dispose';
+import { makeDizzyStars } from './dizzy';
 import { makeDepthLines, makeEatRing, makeFoodView } from './food';
 import { makeGate } from './gate';
 import { makeLightPath, makeOrbs, makePointer } from './guides';
@@ -40,7 +42,8 @@ function place(model: FishModel, fish: Fish, lean: number): void {
 /** 芝居の位置を、泳ぐ物の形にそろえる */
 const swimmer = (actor: Actor, y: number): Fish => ({ ...actor, y, p: 0, rate: 0 });
 
-function markOf(foe: Foe): MarkKind {
+function markOf(foe: Foe, over: SceneState['over']): MarkKind {
+  if (over) return 'none';
   if (foe.lost > 0) return 'lost';
   return foe.mode === 'warn' || foe.mode === 'chase' ? 'seen' : 'none';
 }
@@ -50,7 +53,7 @@ function makeFoes(state: SceneState) {
   return state.foes.map((_, i) => {
     const model = makeKoi('red');
     model.root.scale.set(size * 1.15, size * 0.9, size * 1.15);
-    return { model, mark: makeMark(), beat: i * 0.3 };
+    return { model, mark: makeMark(), beat: i * 0.3, leaving: undefined as Fish | undefined };
   });
 }
 
@@ -77,8 +80,9 @@ export function createSceneView(
   const orbs = makeOrbs();
   const path = makeLightPath(groundAt);
   const pointer = makePointer();
+  const stars = makeDizzyStars();
   scene.add(placeView.root, me.root, food.mesh, lines.mesh, ring.mesh);
-  scene.add(gate.root, orbs.mesh, path.mesh, pointer.mesh);
+  scene.add(gate.root, orbs.mesh, path.mesh, pointer.mesh, stars.root);
   for (const { model, mark } of foes) scene.add(model.root, mark.root);
 
   let time = 0;
@@ -87,6 +91,8 @@ export function createSceneView(
   let launched = 0;
   let lit = 0;
   let prey: FishModel | undefined;
+  /** 目を回してからの秒数 */
+  let faint = 0;
 
   /** 食べた印の輪を出し、光の玉を次のくぼみへ飛ばす */
   function celebrate({ me: { x, y, z, h } }: SceneState): void {
@@ -123,11 +129,31 @@ export function createSceneView(
     if (config.kind === 'hide') me.setOpacity(hidden ? HIDDEN_OPACITY : 1);
   }
 
+  /** やられた後。横に傾いて、ゆっくり沈む */
+  function drawFaint({ me: fish }: SceneState, dt: number): void {
+    faint += dt;
+    const floor = groundAt(fish.x, fish.z) + 0.2 * size;
+    const { position, rotation } = me.root;
+    me.root.visible = true;
+    rotation.set(Math.min(1.9, faint * 1.6), fish.h, 0);
+    position.y = floor + Math.max(0, fish.y - floor) * Math.exp(-faint * 0.9);
+    me.setPose({ beat, turn: 0, amp: 0.03 });
+    stars.update(position, fish, size, follow.camera, time);
+  }
+
   function drawFoe(view: (typeof foes)[number], fish: Fish, mark: MarkKind, pace: number): void {
     view.beat += pace;
     place(view.model, fish, 0.1);
     view.model.setPose({ beat: view.beat, turn: -fish.rate * 0.15, amp: 0.15 });
     view.mark.show(mark, fish);
+  }
+
+  /** 自分がやられた後。その場に重ならないよう、曲がりながら泳ぎ去る */
+  function drawLeaving(view: (typeof foes)[number], foe: Foe, dt: number): void {
+    view.leaving ??= { ...foe, p: 0, rate: 1 };
+    view.leaving.h += dt * 0.8;
+    moveForward(view.leaving, dt * 5);
+    drawFoe(view, view.leaving, 'none', dt * 1.5);
   }
 
   function drawFoes(state: SceneState, dt: number): void {
@@ -136,7 +162,9 @@ export function createSceneView(
       const visible = !!foe && !foe.gone;
       view.model.root.visible = visible;
       view.mark.root.visible = visible;
-      if (visible) drawFoe(view, foe, markOf(foe), dt * (foe.mode === 'walk' ? 0.6 : 1.5));
+      if (!visible) return;
+      if (state.over === 'lose') drawLeaving(view, foe, dt);
+      else drawFoe(view, foe, markOf(foe, state.over), dt * (foe.mode === 'walk' ? 0.6 : 1.5));
     });
   }
 
@@ -151,6 +179,8 @@ export function createSceneView(
     follow.update(state.me, size, groundAt, dt);
     ring.update(size, follow.camera, dt);
     placeView.update(time, state.me);
+    lines.mesh.visible = state.over !== 'lose';
+    if (state.over === 'lose') drawFaint(state, dt);
   }
 
   function drawRescue(state: SceneState, hide: Hide, at: number, dt: number): void {
