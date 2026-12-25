@@ -406,7 +406,7 @@ export const SCRIPTS = {
   jumpWide: { width: 760, height: 390, play: watchJump },
   sound: {
     // 本物の音源で、曲が鳴り、消して、また出せるか
-    async play(page, shoot, complain) {
+    play: onBothStages(async (page, shoot, complain, stage) => {
       const label = () => page.locator('.small').first().getAttribute('aria-label');
       const until = async (what, ok) => {
         for (let i = 0; i < 60; i++) {
@@ -415,19 +415,23 @@ export const SCRIPTS = {
         }
         complain(what);
       };
+      await jump(page, 'title');
       await page.locator('.panel .round').click();
       await until('曲が鳴らない', (peak) => peak > 0.01);
       await jump(page, 'title');
       await page.locator('.small').click();
       if ((await label()) !== 'おとを だす') complain('ボタンが変わらない');
       await until('音が消えない', (peak) => peak < 0.0001);
-      await jump(page, 'play');
+      await jump(page, 'play', 0, 0, stage);
       await advance(page, 0.5);
       await shoot();
       if ((await label()) !== 'おとを だす') complain('消したことを忘れる');
       await page.locator('.small').first().click();
       await until('音が戻らない', (peak) => peak > 0.01);
-    },
+      await jump(page, 'finale', 0, 0, stage);
+      await advance(page, 5);
+      await until('最後の場面の曲が鳴らない', (peak) => peak > 0.01);
+    }),
   },
   log: {
     async play(page, shoot) {

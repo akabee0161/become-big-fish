@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { FALLS_TIMES } from '../finales/koi-falls';
-import { parseMml } from '../mml-fm-audio/packages/sequencer/src/index.ts';
+import { JUMP_TIMES } from '../finales/tuna-jump';
+import { bundledVoices } from '../mml-fm-audio/packages/runtime/src/voices.ts';
+import { parseMml, tickToSeconds } from '../mml-fm-audio/packages/sequencer/src/index.ts';
 import { EFFECTS, SONGS } from './songs';
 
 const BAR = 96 * 4;
 /** 曲を頼んでから鳴り始めるまでの秒数（部品の決まり） */
 const START_DELAY = 0.05;
+/** jump の山になる小節。始めを 0 と数える */
+const JUMP_PEAK_BAR = 3;
 const all = Object.entries({ ...SONGS, ...EFFECTS });
 const songs = Object.entries(SONGS).map(([id, mml]) => ({ id, song: parseMml(mml) }));
 
@@ -13,9 +17,15 @@ describe('曲と効果音', () => {
   it.each(all)('%s の MML に、解析のエラーがない', (_id, mml) => {
     expect(parseMml(mml).errors).toEqual([]);
   });
-  it('finale 以外の曲はループする', () => {
+  it.each(all)('%s は、入っていない音色の番号を使わない（使うと無音になる）', (_id, mml) => {
+    const registered = new Set(bundledVoices().map(({ program }) => program));
+    const events = parseMml(mml).tracks.flatMap((track) => track.events);
+    const used = new Set(events.flatMap((event) => (event.type === 'note' ? event.program : [])));
+    expect([...used].filter((program) => !registered.has(program))).toEqual([]);
+  });
+  it('ループするのは title・swim・chase・sea', () => {
     const looping = songs.filter(({ song }) => song.loopStart !== null).map(({ id }) => id);
-    expect(looping).toEqual(['title', 'swim', 'chase']);
+    expect(looping).toEqual(['title', 'swim', 'chase', 'sea']);
   });
   it.each(songs)('$id は、小節の途中で終わるパートがない', ({ song }) => {
     for (const { name, length } of song.tracks) {
@@ -25,6 +35,26 @@ describe('曲と効果音', () => {
   });
   it('swim は 16 小節以上ある', () => {
     expect(parseMml(SONGS.swim).length).toBeGreaterThanOrEqual(16 * BAR);
+  });
+  it('sea は 16 小節以上あり、swim よりテンポが速い', () => {
+    const [sea, swim] = [parseMml(SONGS.sea), parseMml(SONGS.swim)];
+    expect(sea.length).toBeGreaterThanOrEqual(16 * BAR);
+    expect(sea.tempos[0]?.bpm).toBeGreaterThan(swim.tempos[0]?.bpm ?? 0);
+  });
+  it('jump の山になる小節の頭が、金色に変わる時刻と合う', () => {
+    const { tempos } = parseMml(SONGS.jump);
+    const seconds = START_DELAY + tickToSeconds(tempos, JUMP_PEAK_BAR * BAR);
+    expect(Math.abs(seconds - JUMP_TIMES.flash)).toBeLessThan(0.05);
+  });
+  it('jump の長さは 12〜14 秒', () => {
+    const { tempos, length } = parseMml(SONGS.jump);
+    const seconds = tickToSeconds(tempos, length);
+    expect(seconds).toBeGreaterThanOrEqual(12);
+    expect(seconds).toBeLessThanOrEqual(14);
+  });
+  it.each(['bump', 'splash'] as const)('%s は 1 秒以内', (id) => {
+    const { tempos, length } = parseMml(EFFECTS[id]);
+    expect(tickToSeconds(tempos, length)).toBeLessThanOrEqual(1);
   });
   it('finale の 5 小節目の頭が、竜に変わる時刻と合う', () => {
     const [tempo, ...others] = parseMml(SONGS.finale).tempos;

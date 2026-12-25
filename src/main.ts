@@ -43,10 +43,9 @@ const FINGER_SECONDS = 8;
 const FINALE_SEED = 10;
 const FINALES = { falls: createKoiFalls, jump: createTunaJump } as const;
 
-/** 出来事ごとの効果音 */
+/** 出来事ごとの効果音。eatfoe はステージの表で決まる */
 const EFFECT_OF: Partial<Record<GameEvent, EffectId>> = {
   eat: 'eat',
-  eatfoe: 'eat',
   seen: 'seen',
   lost: 'lost',
   bite: 'bite',
@@ -54,10 +53,11 @@ const EFFECT_OF: Partial<Record<GameEvent, EffectId>> = {
 };
 
 /** 画面に合う曲。undefined なら、今の曲のまま */
-function songFor({ screen, scene }: Flow): SongId | undefined {
+function songFor({ screen, scene, stage }: Flow): SongId | undefined {
   if (screen === 'title' || screen === 'select') return 'title';
-  if (screen === 'intro' || screen === 'play') return scene === 1 ? 'chase' : 'swim';
-  return screen === 'finale' ? 'finale' : undefined;
+  const { songs } = STAGES[stage];
+  if (screen === 'intro' || screen === 'play') return scene === 1 ? songs.chase : songs.swim;
+  return screen === 'finale' ? songs.finale : undefined;
 }
 
 /** 遊んでいる場面 1 つ分 */
@@ -257,13 +257,13 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
   }
 
   function stepPlay({ state, view, hud }: Playing, dt: number, want: Want | null): void {
-    const { pace } = stage();
+    const { pace, foeSound } = stage();
     dispatch({ type: 'tick', dt });
     const events = tick(state, want, dt * pace, rnd);
     view.update(state, events, dt);
     hud.react(events);
     for (const event of events) {
-      const effect = EFFECT_OF[event];
+      const effect = event === 'eatfoe' ? foeSound : EFFECT_OF[event];
       if (effect) sound.effect(effect);
     }
     if (state.time > FINGER_SECONDS * pace) hud.hideFinger();

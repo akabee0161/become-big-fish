@@ -231,7 +231,11 @@ export function createTunaJump(renderer: THREE.WebGLRenderer, rnd: Rnd): Finale 
   }
 
   const finale: Finale = {
-    cues: [{ at: FLASH, effect: 'dragon' }],
+    cues: [
+      { at: OUT, effect: 'splash' },
+      { at: FLASH, effect: 'dragon' },
+      { at: LAND, effect: 'splash' },
+    ],
     update(dt) {
       time += dt;
       const at = tunaAt(time);

@@ -1,3 +1,5 @@
+import type { EffectId, SongId } from '../audio/songs';
+
 /** 0 以上 1 未満の乱数。規則は Math.random を直接使わず、必ず引数で受け取る */
 export type Rnd = () => number;
 
@@ -78,6 +80,10 @@ export interface StageConfig {
   foeExit: 'eaten' | 'knocked';
   /** 最後の場面。falls: 滝のぼり／jump: 夕日へのジャンプ */
   finale: 'falls' | 'jump';
+  /** swim: 場面 1 と 3／chase: 場面 2／finale: 最後の場面 */
+  songs: { swim: SongId; chase: SongId; finale: SongId };
+  /** hunt で敵に当てたときの音 */
+  foeSound: EffectId;
   scenes: readonly [SceneConfig, SceneConfig, SceneConfig];
 }
 

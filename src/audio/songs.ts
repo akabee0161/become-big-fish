@@ -2,8 +2,8 @@
  * 曲と効果音の楽譜（MML）。文法は mml-fm-audio の docs/mml.md。
  * 1 行が 1 パートの 4 小節分。同じ名前の行は、上から順につながる
  */
-export type SongId = 'title' | 'swim' | 'chase' | 'finale';
-export type EffectId = 'eat' | 'seen' | 'lost' | 'bite' | 'open' | 'dragon';
+export type SongId = 'title' | 'swim' | 'chase' | 'finale' | 'sea' | 'jump';
+export type EffectId = 'eat' | 'seen' | 'lost' | 'bite' | 'open' | 'dragon' | 'bump' | 'splash';
 
 /** 題と選ぶ画面。ヘ長調、ゆっくり、16 小節 */
 const title = `
@@ -132,7 +132,82 @@ R l8v15cy4.bdbd4sd4 v13bd4.bdsd4.bd bd4.bdsdsdl16sdsdsdsd l8v15cy2r2
 R1 v15 p64 r1 r1 r1 r1 bd1 r1 r1 bd1
 `;
 
-export const SONGS: Record<SongId, string> = { title, swim, chase, finale };
+/** 沖の場面 1 と 3。ニ長調、swim より速く、長い音符で大きく跳ぶメロディ、24 小節 */
+const sea = `
+; メロディ（ハーモニカ）
+A t138 L @22 v15 p64 q7 o5 l8
+A <a4.>da2 gf+e2. <b4.>f+b2 agd2.
+A <a4.>da2 >c+4.<ba2 b4.ga4e4 d2.r4
+A b2.>d4< >c+2<a2 a2.>c+4< b2f+2
+A g4.b>d2< >e4.dc+2< >d2<b-4f4 >e2.<r4
+A <a4.>da2 gf+e2. <b4.>f+b2 agd2.
+A <a4.>da2 >c+4.<ba2 b4.>dc+4<a4 >d2.<r4
+; 真ん中と終わりだけ、メロディの 1 オクターブ上を重ねる（フルート）
+A1 @73 v12 p80 q7 o6 l8
+A1 [r1]8
+A1 b2.>d4< >c+2<a2 a2.>c+4< b2f+2
+A1 g4.b>d2< >e4.dc+2< >d2<b-4f4 >e2.<r4
+A1 [r1]4
+A1 <a4.>da2 >c+4.<ba2 b4.>dc+4<a4 >d2.<r4
+; 細かく刻む分散和音（ナイロンギター）
+B @24 v11 p92 o4 l16
+B [df+a>d<]4 [c+ea>c+<]4 [df+b>d<]4 [dgb>d<]4
+B [df+a>d<]4 [c+ea>c+<]4 [dgb>d<]2[c+ea>c+<]2 [df+a>d<]4
+B [dgb>d<]4 [c+ea>c+<]4 [c+f+a>c+<]4 [df+b>d<]4
+B [dgb>d<]4 [c+ea>c+<]4 [dfb->d<]4 [eg>ce<]4
+B [df+a>d<]4 [c+ea>c+<]4 [df+b>d<]4 [dgb>d<]4
+B [df+a>d<]4 [c+ea>c+<]4 [dgb>d<]2[c+ea>c+<]2 [df+a>d<]4
+; 広がる和音（パッド）
+C1 @88 v10 p40 o4 l1
+C1 d c+ d d d c+ d2c+2 d d c+ c+ d d c+ d e d c+ d d d c+ d2c+2 d
+C2 @88 v10 p64 o4 l1
+C2 f+ e f+ g f+ e g2e2 f+ g e f+ f+ g e f g f+ e f+ g f+ e g2e2 f+
+C3 @88 v10 p88 o4 l1
+C3 a a b b a a b2a2 a b a a b b a b- >c< a a b b a a b2a2 a
+; ベース
+D @34 v14 p60 q6 o2 l8
+D >d4.d<a4>d4< a4.a>e4<a4 b4.b>f+4<b4 g4.g>d4<g4
+D >d4.d<a4>d4< a4.a>e4<a4 g4.ga4a4 >d4.d<a4>d4<
+D g4.g>d4<g4 a4.a>e4<a4 f+4.f+>c+4<f+4 b4.b>f+4<b4
+D g4.g>d4<g4 a4.a>e4<a4 b-4.b->f4<b-4 >c4.cg4c4<
+D >d4.d<a4>d4< a4.a>e4<a4 b4.b>f+4<b4 g4.g>d4<g4
+D >d4.d<a4>d4< a4.a>e4<a4 g4.ga4a4 >d4.d<a4>d4<
+R v14 p64 l8
+R [bd ch sd ch bd bd sd ch]7 bd ch sd ch bd sd lt lt
+R cy ch sd ch bd bd sd ch [bd ch sd ch bd bd sd ch]6 bd sd bd sd lt lt ht sd
+R cy ch sd ch bd bd sd ch [bd ch sd ch bd bd sd ch]6 bd ch sd ch bd sd lt lt
+`;
+
+/**
+ * 夕日へのジャンプ。ニ長調、8 小節、約 13 秒。ループしない。
+ * 1〜3 小節で上がっていき、4 小節目の頭（金色に変わる時刻）が山
+ */
+const jump = `
+; メロディ。前半はフルート、山からはのこぎり波
+A t148.5 @73 p64 o5 l8
+A v12d4g4b2 v13e4a4>c+2< v14f4b-4>c4e4<
+A @81 v14 f+2.de g4.f+e4g4 a2>c+4<a4 >d1&d2r2
+; 山から、メロディの 1 オクターブ上を重ねる
+A1 @73 v13 p76 o6 l8 r1 r1 r1 f+2.de g4.f+e4g4 a2>c+4<a4 >d1&d2r2
+; のぼっていく分散和音（ピアノ）
+B @1 p88 o4 l16
+B v11[gb>dg<]4 v12[a>c+ea<]4 v13[b->dfb-<]2[>ceg>c<<]2
+B v14[>df+a>d<<]4 [gb>dg<]4 [a>c+ea<]4 [>df+a>d<<]4 >>d2r2
+; 和音。前半は薄いパッド、山からはオルガン
+C1 @88 v10 p40 o4 l1 d e f2g2 @19 v11 f+ g e f+&f+2r2
+C2 @88 v10 p64 o4 l1 g a b-2>c2< @19 v11 a b a a&a2r2
+C3 @88 v10 p88 o4 l1 b >c+ d2e2 @19 v11 d d c+ d&d2r2
+; ベース
+D @34 p60 q7 o2 l8
+D v12[g]8 v13[a]8 v14[b-]4>[c]4<
+D v15>d4.dd4d4< g4.gg4g4 a4.aa4a4 >d4.d<a4>d4 d2r2
+R p64 l8
+R r1 v11bd4bd4[bd]4 l16v11[lt]4v12[lt]4v13[sd]4v14[sd]4
+R l8v15cy4.bdbd4sd4 v13bd4.bdsd4.bd bd4.bdsdsdl16sdsdsdsd l8v15cy2r2 r1
+R1 v15 p64 r1 r1 r1 bd1 r1 r1 bd1 r1
+`;
+
+export const SONGS: Record<SongId, string> = { title, swim, chase, finale, sea, jump };
 
 /** 効果音は、全部で同時に 4 音まで */
 export const EFFECTS: Record<EffectId, string> = {
@@ -149,4 +224,9 @@ export const EFFECTS: Record<EffectId, string> = {
   /** 竜になった。シンバルとオルガンの和音 */
   dragon:
     'R t120 v15 p64 cy1\nA @19 v14 p50 o4 d1\nA1 @19 v14 p78 o4 a1\nA2 @112 v15 p64 o5 l16 d f+ a >d f+ a >d4',
+  /** 体当たり。低い「ドン」 */
+  bump: 'R t180 v15 p64 l16 bd lt8\nR1 v15 p64 l16 sd\nA @81 v15 p64 o2 l16 a&B-200a&B-500a\nA1 @81 v14 p64 o3 l16 a&B-200a&B-500a',
+  /** 水がはねた。ざばっと広がり、しずくが残る */
+  splash:
+    'R t160 v15 p50 l16 sd oh8 v13 oh8 v10 ch\nR1 v15 p78 l16 oh cp r16 v13 oh8 v11 ch\nA @11 v15 p70 o6 l32 r8 c g e >c< r a\nA1 @73 v13 p58 o5 l32 a > d g > c <<',
 };

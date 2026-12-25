@@ -43,5 +43,7 @@ export const TUNA: StageConfig = {
   fish: { me: 'tuna', foe: 'shark' },
   foeExit: 'knocked',
   finale: 'jump',
+  songs: { swim: 'sea', chase: 'chase', finale: 'jump' },
+  foeSound: 'bump',
   scenes: [MORNING, DAY, EVENING],
 };
