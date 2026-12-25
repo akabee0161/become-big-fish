@@ -58,3 +58,14 @@ it('今の画面で意味のない出来事は、同じ flow を返す', () => {
   const finale: Flow = { screen: 'finale', scene: 2, seconds: 60 };
   expect(advance(finale, tap)).toBe(finale);
 });
+
+it('遊んでいる途中で止め、続けるか、選ぶ画面へ戻れる', () => {
+  const paused = go(START, tap, pick, tick(5), { type: 'pause' });
+  expect(paused).toEqual({ screen: 'pause', scene: 0, seconds: 5 });
+  expect(go(paused, tick(9), lose, next)).toBe(paused);
+  expect(go(paused, tap)).toEqual({ screen: 'play', scene: 0, seconds: 5 });
+  expect(go(paused, { type: 'quit' }).screen).toBe('select');
+  expect(advance(START, { type: 'pause' })).toBe(START);
+  const play = go(START, tap, pick);
+  expect(advance(play, { type: 'quit' })).toBe(play);
+});

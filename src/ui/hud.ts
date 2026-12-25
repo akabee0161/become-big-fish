@@ -4,6 +4,7 @@ import type { Touch } from '../input';
 import { HEARTS } from '../rules/scene';
 import type { Foe, GameEvent, SceneState } from '../rules/types';
 import { hollowAngle } from '../view/gate';
+import { icon } from './panel';
 
 const HEART = 'M12 21C5 15 2 11 2 7.5A5.2 5.2 0 0 1 12 5a5.2 5.2 0 0 1 10 2.5C22 11 19 15 12 21Z';
 const CRACK = 'M12 5l-2.5 5 4 2.5-3 5';
@@ -45,13 +46,13 @@ function angleOffScreen(foe: Foe, camera: THREE.Camera): number | null {
 }
 
 /** 場面の間、画面の上に重ねる表示。文字は使わない */
-export function createHud(state: SceneState): Hud {
+export function createHud(state: SceneState, onPause: () => void): Hud {
   const root = document.createElement('div');
   root.className = 'hud';
   root.innerHTML = `
     <div class="edge shade"></div><div class="edge danger"></div><div class="hit"></div>
     <div class="top"><div class="hearts" role="img">${hearts}</div>
-    <div class="gate" role="img">${gateIcon(state.config.need)}</div><div class="corner"></div></div>
+    <div class="gate" role="img">${gateIcon(state.config.need)}</div><div class="corner"><button class="small" aria-label="とめる">${icon('home')}</button></div></div>
     <div class="foe-arrow" hidden></div>
     <div class="stick" hidden><i></i></div>
     <div class="finger" hidden><svg viewBox="0 0 44 54"><path d="${HAND}"/></svg></div>`;
@@ -68,6 +69,7 @@ export function createHud(state: SceneState): Hud {
     HTMLElement,
     HTMLElement,
   ];
+  root.querySelector('button')?.addEventListener('click', onPause);
   const knob = stick.firstElementChild as HTMLElement;
   const circles = [...gate.querySelectorAll('circle')];
 

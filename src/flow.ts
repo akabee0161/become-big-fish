@@ -1,4 +1,4 @@
-export type Screen = 'title' | 'select' | 'intro' | 'play' | 'retry' | 'finale' | 'end';
+export type Screen = 'title' | 'select' | 'intro' | 'play' | 'pause' | 'retry' | 'finale' | 'end';
 
 export interface Flow {
   screen: Screen;
@@ -11,6 +11,8 @@ export type FlowEvent =
   | { type: 'tap' }
   | { type: 'pick'; stage: 'koi' }
   | { type: 'introEnd' }
+  | { type: 'pause' }
+  | { type: 'quit' }
   | { type: 'tick'; dt: number }
   | { type: 'lose' }
   | { type: 'next' }
@@ -22,6 +24,8 @@ function advancePlay(flow: Flow, event: FlowEvent): Flow {
   switch (event.type) {
     case 'tick':
       return { ...flow, seconds: flow.seconds + event.dt };
+    case 'pause':
+      return { ...flow, screen: 'pause' };
     case 'lose':
       return { ...flow, screen: 'retry' };
     case 'next':
@@ -44,6 +48,9 @@ export function advance(flow: Flow, event: FlowEvent): Flow {
       return type === 'introEnd' || type === 'tap' ? { ...flow, screen: 'play' } : flow;
     case 'play':
       return advancePlay(flow, event);
+    case 'pause':
+      if (type === 'quit') return { ...flow, screen: 'select' };
+      return type === 'tap' ? { ...flow, screen: 'play' } : flow;
     case 'retry':
       return type === 'tap' ? { ...flow, screen: 'play' } : flow;
     case 'finale':

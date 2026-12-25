@@ -47,7 +47,7 @@ const loseNow = async (page) => {
 /** 見えているボタンが、画面に収まり、48px 以上あるか */
 const checkButton = async (page, complain, label) => {
   const { width, height } = page.viewportSize();
-  const box = await page.locator('button').boundingBox();
+  const box = await page.locator('.panel button').first().boundingBox();
   if (!box) return complain(`${label}: ボタンがない`);
   if (Math.min(box.width, box.height) < 48) complain(`${label}: ボタンが小さい`);
   if (box.x < 0 || box.y < 0 || box.x + box.width > width || box.y + box.height > height) {
@@ -61,7 +61,7 @@ async function playThrough(page, shoot, complain) {
     const now = await screenOf(page);
     if (now !== name) complain(`${name} のはずが ${now}`);
   };
-  const press = () => page.locator('button').click();
+  const press = () => page.locator('.panel button').first().click();
   const see = async (label, seconds) => {
     await advance(page, seconds);
     await page.waitForTimeout(1400); // ボタンが現れる動きを待つ
@@ -160,6 +160,33 @@ export const SCRIPTS = {
         Object.assign(window.game.state().foes[0], { x: -6, z: 1, h: 0, mode: 'chase', left: 4 });
       });
       await advance(page, 0.3);
+      await shoot();
+    },
+  },
+  pause: {
+    async play(page, shoot, complain) {
+      await jump(page, 'play');
+      await advance(page, 1);
+      const before = await page.evaluate(() => window.game.state().me.x);
+      await page.locator('.small').click();
+      await advance(page, 1);
+      await shoot();
+      const after = await page.evaluate(() => window.game.state().me.x);
+      if (after !== before) complain('止めている間に進む');
+      await checkButton(page, complain, 'pause');
+      await page.locator('.panel button').first().click();
+      if ((await screenOf(page)) !== 'play') complain('続きに戻らない');
+      await advance(page, 0.5);
+      await page.locator('.small').click();
+      await page.locator('.quiet-button').click();
+      if ((await screenOf(page)) !== 'select') complain('選ぶ画面へ戻らない');
+    },
+  },
+  log: {
+    async play(page, shoot) {
+      await jump(page, 'play', 1);
+      await place(page, { x: 12, y: 2.5, z: 4, h: -0.5 });
+      await advance(page, 0.1);
       await shoot();
     },
   },

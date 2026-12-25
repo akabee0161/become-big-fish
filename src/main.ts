@@ -18,6 +18,7 @@ import { KOI } from './stages/koi';
 import './style.css';
 import { createEnd } from './ui/end';
 import { type Hud, createHud } from './ui/hud';
+import { createPause } from './ui/pause';
 import { createRetry } from './ui/retry';
 import { createSelect } from './ui/select';
 import { createTitle } from './ui/title';
@@ -85,7 +86,11 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
   function openScene(layout?: SceneState['layout']): Playing {
     const config = KOI.scenes[flow.scene];
     const state = newScene(config, layout ?? makeLayout(config.place, rnd), rnd);
-    const next = { state, view: createSceneView(renderer, state, rnd), hud: createHud(state) };
+    const next = {
+      state,
+      view: createSceneView(renderer, state, rnd),
+      hud: createHud(state, () => dispatch({ type: 'pause' })),
+    };
     next.view.render();
     closeScene();
     lobby?.dispose();
@@ -97,7 +102,8 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
 
   /** 芝居の始めの形にしておき、いつもの視点が 1 コマ映らないようにする */
   function startIntro(): void {
-    const { state, view } = openScene();
+    const { state, view, hud } = openScene();
+    hud.root.classList.add('watching');
     view.updateIntro(state, 0, 0);
   }
 
@@ -132,6 +138,10 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
       case 'play':
         enterPlay(before);
         break;
+      case 'pause':
+        playing?.hud.root.classList.add('quiet');
+        showPanel(createPause(tap, () => dispatch({ type: 'quit' })));
+        break;
       case 'retry':
         playing?.hud.root.classList.add('quiet');
         showPanel(createRetry(tap));
@@ -150,6 +160,8 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
 
   function enterPlay(before: Flow): void {
     showPanel();
+    playing?.hud.root.classList.remove('quiet', 'watching');
+    if (before.screen === 'pause') return;
     if (before.screen === 'intro' && playing) {
       settleActor(playing.state);
       return;
@@ -196,7 +208,7 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
     onScreen += dt;
     lobby?.update(dt);
     if (flow.screen === 'finale' && onScreen >= FLASH_SECONDS) dispatch({ type: 'finaleEnd' });
-    if (!playing) return;
+    if (!playing || flow.screen === 'pause') return;
     if (flow.screen === 'play') stepPlay(playing, dt, want);
     else if (flow.screen === 'intro') stepIntro(playing, dt);
     else playing.view.update(playing.state, [], dt);
@@ -216,7 +228,6 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
     renderer.setAnimationLoop(frame);
   };
   const pause = () => {
-    // 芝居を飛ばした指は、そのまま泳ぐのに使える。前の場面の指は、芝居に入るときに忘れている
     input.reset();
     renderer.setAnimationLoop(null);
   };
