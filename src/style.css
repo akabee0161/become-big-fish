@@ -357,6 +357,15 @@ canvas {
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
+.small .icon .line {
+  stroke: #fff;
+  stroke-width: 2;
+}
+.title .small {
+  position: absolute;
+  top: max(10px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+}
 .small:focus-visible {
   outline: 3px solid #fff;
 }

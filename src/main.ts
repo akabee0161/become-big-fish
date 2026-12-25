@@ -1,6 +1,8 @@
 import type * as THREE from 'three';
+import type { EffectId, SongId } from './audio/songs';
+import { createSound, initAudio } from './audio/sound';
 import { stepSeconds } from './clock';
-import { type Finale, createKoiFalls } from './finales/koi-falls';
+import { FALLS_TIMES, type Finale, createKoiFalls } from './finales/koi-falls';
 import { type Flow, type FlowEvent, START, advance } from './flow';
 import { createInput } from './input';
 import { makeLayout } from './places/layout';
@@ -14,7 +16,7 @@ import {
 } from './rules/intro';
 import { seeded } from './rules/rnd';
 import { newScene, tick } from './rules/scene';
-import type { SceneState, Want } from './rules/types';
+import type { GameEvent, SceneState, Want } from './rules/types';
 import { loadBest, saveBest } from './save';
 import { KOI } from './stages/koi';
 import './style.css';
@@ -24,6 +26,7 @@ import { type Hud, createHud } from './ui/hud';
 import { createPause } from './ui/pause';
 import { createRetry } from './ui/retry';
 import { createSelect } from './ui/select';
+import { createSoundButton } from './ui/sound-button';
 import { createTitle } from './ui/title';
 import { type LobbyView, createLobbyView } from './view/lobby-view';
 import { createRenderer } from './view/renderer';
@@ -34,6 +37,23 @@ const FINGER_SECONDS = 8;
 /** がけの岩や木の並びを決める種 */
 const FALLS_SEED = 10;
 
+/** 出来事ごとの効果音 */
+const EFFECT_OF: Partial<Record<GameEvent, EffectId>> = {
+  eat: 'eat',
+  eatfoe: 'eat',
+  seen: 'seen',
+  lost: 'lost',
+  bite: 'bite',
+  open: 'open',
+};
+
+/** 画面に合う曲。undefined なら、今の曲のまま */
+function songFor({ screen, scene }: Flow): SongId | undefined {
+  if (screen === 'title' || screen === 'select') return 'title';
+  if (screen === 'intro' || screen === 'play') return scene === 1 ? 'chase' : 'swim';
+  return screen === 'finale' ? 'finale' : undefined;
+}
+
 /** 遊んでいる場面 1 つ分 */
 interface Playing {
   state: SceneState;
@@ -41,6 +61,7 @@ interface Playing {
   hud: Hud;
 }
 
+const debug = new URLSearchParams(location.search).has('debug');
 const app = document.querySelector<HTMLElement>('#app');
 if (!app) throw new Error('#app がない');
 const canvas = document.createElement('canvas');
@@ -52,6 +73,16 @@ else app.innerHTML = '<p class="message">このブラウザでは あそべま�
 
 function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
   const input = createInput(canvas);
+  let meter: AnalyserNode | undefined;
+  const sound = createSound(async () => {
+    const audio = await initAudio();
+    if (debug) {
+      meter = audio.context.createAnalyser();
+      audio.output.connect(meter);
+    }
+    return audio;
+  });
+  const soundButton = createSoundButton(sound.setMuted);
   const rnd = Math.random;
   const storage = () => window.localStorage;
   let flow = START;
@@ -96,7 +127,7 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
     const next = {
       state,
       view: createSceneView(renderer, state, rnd),
-      hud: createHud(state, () => dispatch({ type: 'pause' })),
+      hud: createHud(state, () => dispatch({ type: 'pause' }), soundButton),
     };
     next.view.render();
     closeScene();
@@ -148,7 +179,7 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
     switch (flow.screen) {
       case 'title':
         openLobby('title');
-        showPanel(createTitle(tap));
+        showPanel(createTitle(tap, soundButton));
         break;
       case 'select':
         openLobby('select');
@@ -171,13 +202,18 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
         break;
       case 'finale':
         openFinale();
-        finalePanel = createFinalePanel(() => dispatch({ type: 'finaleEnd' }));
+        finalePanel = createFinalePanel(() => {
+          sound.song('title');
+          dispatch({ type: 'finaleEnd' });
+        });
         showPanel(finalePanel.root);
         break;
       case 'end':
         enterEnd();
         break;
     }
+    const song = songFor(flow);
+    if (song) sound.song(song);
   }
 
   function enterPlay(before: Flow): void {
@@ -215,6 +251,10 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
     const events = tick(state, want, dt, rnd);
     view.update(state, events, dt);
     hud.react(events);
+    for (const event of events) {
+      const effect = EFFECT_OF[event];
+      if (effect) sound.effect(effect);
+    }
     if (state.time > FINGER_SECONDS) hud.hideFinger();
     hud.update(state, view, input.touch());
     if (state.over) dispatch({ type: state.over });
@@ -233,6 +273,8 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
     if (finale) {
       const { flash, ended } = finale.update(dt);
       finalePanel?.setFlash(flash);
+      const changed = onScreen >= FALLS_TIMES.flash && onScreen - dt < FALLS_TIMES.flash;
+      if (flow.screen === 'finale' && changed) sound.effect('dragon');
       if (ended) dispatch({ type: 'finaleEnd' });
       return;
     }
@@ -267,10 +309,14 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
   window.addEventListener('keydown', ({ key }) => {
     if (key === 'Enter' || key === ' ') skipIntro();
   });
+  // 指を離したときとキーを押したときだけが、音を出してよい操作とみなされる
+  for (const type of ['pointerup', 'keydown']) {
+    window.addEventListener(type, () => void sound.resume(), { capture: true });
+  }
   enter(START);
   run();
 
-  if (new URLSearchParams(location.search).has('debug')) {
+  if (debug) {
     const jump = (screen: Flow['screen'], scene: Flow['scene'] = 0, seconds = 0) => {
       flow = { screen, scene, seconds };
       enter({ screen: 'select', scene: 0, seconds: 0 });
@@ -279,7 +325,15 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
       for (let i = 0; i < Math.round(seconds * 60); i++) step(1 / 60, want);
       render();
     };
+    /** 今鳴っている音の、いちばん大きい振れ */
+    const loudness = () => {
+      if (!meter) return 0;
+      const wave = new Float32Array(meter.fftSize);
+      meter.getFloatTimeDomainData(wave);
+      return Math.max(...wave.map(Math.abs));
+    };
     const game = {
+      loudness,
       advance: play,
       jump,
       pause,

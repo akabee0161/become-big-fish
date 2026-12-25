@@ -171,7 +171,7 @@ export const SCRIPTS = {
       await jump(page, 'play');
       await advance(page, 1);
       const before = await page.evaluate(() => window.game.state().me.x);
-      await page.locator('.small').click();
+      await page.locator('.small').last().click();
       await advance(page, 1);
       await shoot();
       const after = await page.evaluate(() => window.game.state().me.x);
@@ -180,7 +180,7 @@ export const SCRIPTS = {
       await page.locator('.panel button').first().click();
       if ((await screenOf(page)) !== 'play') complain('続きに戻らない');
       await advance(page, 0.5);
-      await page.locator('.small').click();
+      await page.locator('.small').last().click();
       await page.locator('.quiet-button').click();
       if ((await screenOf(page)) !== 'select') complain('選ぶ画面へ戻らない');
     },
@@ -209,6 +209,31 @@ export const SCRIPTS = {
       await shoot('4');
       await advance(page, 6.5);
       await shoot('10.5');
+    },
+  },
+  sound: {
+    // 本物の音源で、曲が鳴り、消して、また出せるか
+    async play(page, shoot, complain) {
+      const label = () => page.locator('.small').first().getAttribute('aria-label');
+      const until = async (what, ok) => {
+        for (let i = 0; i < 60; i++) {
+          if (ok(await page.evaluate(() => window.game.loudness()))) return;
+          await page.waitForTimeout(100);
+        }
+        complain(what);
+      };
+      await page.locator('.panel .round').click();
+      await until('曲が鳴らない', (peak) => peak > 0.01);
+      await jump(page, 'title');
+      await page.locator('.small').click();
+      if ((await label()) !== 'おとを だす') complain('ボタンが変わらない');
+      await until('音が消えない', (peak) => peak < 0.0001);
+      await jump(page, 'play');
+      await advance(page, 0.5);
+      await shoot();
+      if ((await label()) !== 'おとを だす') complain('消したことを忘れる');
+      await page.locator('.small').first().click();
+      await until('音が戻らない', (peak) => peak > 0.01);
     },
   },
   log: {

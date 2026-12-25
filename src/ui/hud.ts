@@ -46,7 +46,7 @@ function angleOffScreen(foe: Foe, camera: THREE.Camera): number | null {
 }
 
 /** 場面の間、画面の上に重ねる表示。文字は使わない */
-export function createHud(state: SceneState, onPause: () => void): Hud {
+export function createHud(state: SceneState, onPause: () => void, soundButton: HTMLElement): Hud {
   const root = document.createElement('div');
   root.className = 'hud';
   root.innerHTML = `
@@ -70,6 +70,7 @@ export function createHud(state: SceneState, onPause: () => void): Hud {
     HTMLElement,
   ];
   root.querySelector('button')?.addEventListener('click', onPause);
+  find('.corner').prepend(soundButton);
   const knob = stick.firstElementChild as HTMLElement;
   const circles = [...gate.querySelectorAll('circle')];
 
