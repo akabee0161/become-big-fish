@@ -7,6 +7,9 @@ import { chromium } from 'playwright-core';
 import { preview } from 'vite';
 import { SCRIPTS } from './shots.mjs';
 
+/** GPU なしの描画は重いので、同時に開くページを絞る */
+const PAGES = 2;
+
 const names = process.argv.slice(2);
 const unknown = names.filter((name) => !SCRIPTS[name]);
 if (names.length === 0 || unknown.length > 0) {
@@ -24,7 +27,7 @@ const browser = await chromium.launch({
 let failed = false;
 
 async function run(name) {
-  const { width = 390, height = 760, play } = SCRIPTS[name];
+  const { width = 390, height = 760, live = false, before, play } = SCRIPTS[name];
   const page = await browser.newPage({ viewport: { width, height } });
   const complain = (text) => {
     failed = true;
@@ -34,14 +37,16 @@ async function run(name) {
   page.on('console', (message) => {
     if (message.type() === 'error') complain(message.text());
   });
-  await page.goto(url);
-  await page.waitForFunction(() => window.game, null, { timeout: 10_000 });
   const shoot = async (label) => {
     await page.screenshot({ path: `${out}${name}${label ? `-${label}` : ''}.png` });
     const { calls, triangles } = await page.evaluate(() => window.game.info.render);
     console.log(`${name} ${label ?? ''}: 描く回数 ${calls}・面 ${triangles}`);
   };
   try {
+    if (before) await page.addInitScript(before);
+    await page.goto(url);
+    await page.waitForFunction(() => window.game, null, { timeout: 15_000 });
+    if (!live) await page.evaluate(() => window.game.pause());
     await play(page, shoot, complain);
   } catch (error) {
     complain(error.message);
@@ -49,8 +54,13 @@ async function run(name) {
   await page.close();
 }
 
+const queue = [...names];
+async function work() {
+  for (let name = queue.shift(); name; name = queue.shift()) await run(name);
+}
+
 try {
-  await Promise.all(names.map(run));
+  await Promise.all(Array.from({ length: PAGES }, work));
 } finally {
   await browser.close();
   await server.close();

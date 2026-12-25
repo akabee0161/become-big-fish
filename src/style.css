@@ -29,3 +29,176 @@ canvas {
   margin: 0;
   text-align: center;
 }
+[hidden] {
+  display: none !important;
+}
+.hud,
+.hud .edge,
+.hud .hit {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+.hud .top {
+  position: absolute;
+  left: max(12px, env(safe-area-inset-left));
+  right: max(12px, env(safe-area-inset-right));
+  top: max(10px, env(safe-area-inset-top));
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: start;
+}
+.hearts {
+  display: flex;
+  gap: 3px;
+}
+.hearts svg {
+  width: 28px;
+  height: 28px;
+  fill: #ff5a4a;
+  stroke: #fff;
+  stroke-width: 1.6;
+  overflow: visible;
+}
+.hearts .crack {
+  display: none;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2;
+}
+.hearts .lost {
+  fill: #33443f;
+  animation: heart-break 0.6s;
+}
+.hearts .lost .crack {
+  display: block;
+}
+@keyframes heart-break {
+  0% {
+    transform: scale(1.7) rotate(-14deg);
+    fill: #ff5a4a;
+  }
+  40% {
+    transform: scale(1.5) rotate(14deg);
+    fill: #ff5a4a;
+  }
+}
+.hud .gate svg {
+  display: block;
+  width: 104px;
+  height: 62px;
+  overflow: visible;
+}
+.gate .stone {
+  fill: none;
+  stroke: #a3a697;
+  stroke-width: 13;
+}
+.gate .door {
+  fill: #24382fb0;
+}
+.gate.open .door {
+  fill: #ffe38a;
+  animation: glow 0.7s infinite alternate;
+}
+.gate circle {
+  fill: #2f3a34;
+}
+.gate circle.lit {
+  fill: #ffe682;
+  stroke: #fff;
+  stroke-width: 1.4;
+}
+@keyframes glow {
+  to {
+    fill: #fff8d8;
+  }
+}
+.edge {
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+.edge.on {
+  opacity: 1;
+}
+.edge.danger {
+  box-shadow: inset 0 0 70px 18px #d8341f;
+}
+.edge.shade {
+  background: radial-gradient(ellipse at 50% 60%, transparent 35%, #06231ecc 100%);
+}
+.hit {
+  background: #d8341f;
+  opacity: 0;
+}
+.hit.on {
+  animation: hit 0.5s;
+}
+@keyframes hit {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 0;
+  }
+}
+.foe-arrow {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border: 20px solid transparent;
+  border-left: 32px solid #ff5a3c;
+  border-right: 0;
+  filter: drop-shadow(0 0 3px #fff);
+}
+.stick {
+  position: absolute;
+  width: 128px;
+  height: 128px;
+  border: 2px solid #ffffff80;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+.stick i {
+  position: absolute;
+  left: 41px;
+  top: 41px;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: #ffffffa0;
+}
+.finger {
+  position: absolute;
+  left: 50%;
+  top: 76%;
+  width: 66px;
+  margin-left: -26px;
+  animation: slide 4s ease-in-out infinite;
+}
+.finger svg {
+  display: block;
+  fill: #fff;
+  stroke: #24382f;
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+@keyframes slide {
+  0%,
+  50%,
+  100% {
+    transform: none;
+  }
+  12% {
+    transform: translateX(-80px);
+  }
+  37% {
+    transform: translateX(80px);
+  }
+  62% {
+    transform: translateY(-60px);
+  }
+  87% {
+    transform: translateY(60px);
+  }
+}

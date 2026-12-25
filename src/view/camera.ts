@@ -10,6 +10,8 @@ export interface FollowCamera {
   camera: THREE.PerspectiveCamera;
   /** 画面をゆらす */
   shake(): void;
+  /** update の後に呼ぶ。weight が 1 なら eye から at を見る。0 に近いほど、いつもの位置に戻る */
+  watch(eye: THREE.Vector3, at: THREE.Vector3, weight: number): void;
   /** size は見た目の体の大きさ。大きいほど引く */
   update(me: Fish, size: number, groundAt: (x: number, z: number) => number, dt: number): void;
 }
@@ -24,6 +26,14 @@ export function createFollowCamera(me: Fish): FollowCamera {
     camera,
     shake() {
       shaking = SHAKE_SECONDS;
+    },
+    watch(eye, at, weight) {
+      const usual = { position: camera.position.clone(), turn: camera.quaternion.clone() };
+      camera.position.copy(eye);
+      camera.lookAt(at);
+      camera.position.lerp(usual.position, 1 - weight);
+      camera.quaternion.slerp(usual.turn, 1 - weight);
+      camera.updateMatrixWorld();
     },
     update(target, size, groundAt, dt) {
       heading = wrap(heading + wrap(target.h - heading) * (1 - Math.exp(-dt * 2.4)));

@@ -17,6 +17,8 @@ export interface FishPose {
 export interface FishModel {
   root: THREE.Group;
   setPose(pose: FishPose): void;
+  /** 1 より小さいと、透けて見える */
+  setOpacity(opacity: number): void;
   dispose(): void;
 }
 
@@ -57,7 +59,7 @@ function painted(
 const placed = (x: number, y: number, z: number, scale: readonly [number, number, number]) =>
   new THREE.Matrix4().makeScale(...scale).setPosition(x, y, z);
 
-const ball = () => new THREE.SphereGeometry(1, 20, 14);
+const ball = () => new THREE.SphereGeometry(1, 14, 10);
 
 function eye(side: number): THREE.BufferGeometry[] {
   const socket = new THREE.Matrix4()
@@ -194,6 +196,13 @@ export function makeKoi(look: Look): FishModel {
         mesh.rotation.x = fin.rest + fin.swing * Math.sin(time * 2.1 + fin.delay);
       }
       mouth.scale.y = 1 + 0.22 * Math.max(0, Math.sin(time * 1.7));
+    },
+    setOpacity(opacity) {
+      root.traverse((part) => {
+        if (!(part instanceof THREE.Mesh)) return;
+        part.material.transparent = true;
+        part.material.opacity = opacity;
+      });
     },
     dispose: () => disposeTree(root),
   };
