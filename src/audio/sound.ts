@@ -8,6 +8,8 @@ export interface Sound {
   song(id: SongId | null): void;
   effect(id: EffectId): void;
   setMuted(muted: boolean): void;
+  /** 遊びが止まっている間（画面が裏・描画の中断）は、音も止める */
+  setHeld(held: boolean): void;
 }
 
 const FADE_MS = 300;
@@ -30,6 +32,7 @@ export function createSound(init: () => Promise<FmAudio> = initAudio): Sound {
   let preparing: Promise<void> | undefined;
   let current: SongId | null = null;
   let muted = false;
+  let held = false;
   const loaded = new Map<string, ReturnType<FmAudio['load']>>();
 
   function load(from: FmAudio, mml: string) {
@@ -39,6 +42,17 @@ export function createSound(init: () => Promise<FmAudio> = initAudio): Sound {
   }
 
   const setVolume = () => audio?.setVolume({ master: muted ? 0 : 1 });
+
+  /** 止まっているかどうかに、音源を合わせる */
+  async function follow(): Promise<void> {
+    if (!audio) return;
+    try {
+      if (held) await (audio.context as AudioContext).suspend();
+      else await audio.resume();
+    } catch (error) {
+      console.warn('音を動かせません', error);
+    }
+  }
 
   async function prepare(): Promise<void> {
     try {
@@ -56,7 +70,7 @@ export function createSound(init: () => Promise<FmAudio> = initAudio): Sound {
     async resume() {
       preparing ??= prepare();
       await preparing;
-      await audio?.resume().catch((error) => console.warn('音を動かせません', error));
+      await follow();
     },
     song(id) {
       if (id === current) return;
@@ -71,6 +85,10 @@ export function createSound(init: () => Promise<FmAudio> = initAudio): Sound {
     setMuted(next) {
       muted = next;
       setVolume();
+    },
+    setHeld(next) {
+      held = next;
+      void follow();
     },
   };
 }

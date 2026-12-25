@@ -109,6 +109,8 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
   function showPanel(next?: HTMLElement): void {
     panel?.remove();
     panel = next;
+    if (next) next.append(soundButton);
+    else playing?.hud.corner.prepend(soundButton);
     if (!next) return;
     app.append(next);
     next.querySelector('button')?.focus({ preventScroll: true });
@@ -182,7 +184,7 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
     switch (flow.screen) {
       case 'title':
         openLobby('title');
-        showPanel(createTitle(tap, soundButton));
+        showPanel(createTitle(tap));
         break;
       case 'select':
         openLobby('select');
@@ -306,7 +308,6 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
     fpsPanel.show(fps.rows());
   };
   const run = () => {
-    if (lost || document.hidden) return;
     lastMs = performance.now();
     renderer.setAnimationLoop(frame);
   };
@@ -315,18 +316,25 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
     fps.pause();
     renderer.setAnimationLoop(null);
   };
+  /** 画面が見えていて描けるときだけ、遊びと音を動かす */
+  const follow = () => {
+    const held = lost || document.hidden;
+    sound.setHeld(held);
+    if (held) pause();
+    else run();
+  };
   watchContext(
     renderer,
     () => {
       lost = true;
-      pause();
+      follow();
     },
     () => {
       lost = false;
-      run();
+      follow();
     },
   );
-  document.addEventListener('visibilitychange', () => (document.hidden ? pause() : run()));
+  document.addEventListener('visibilitychange', follow);
   window.addEventListener('resize', () => view()?.resize());
   canvas.addEventListener('pointerdown', () => {
     skipIntro();
@@ -339,7 +347,7 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
     window.addEventListener(type, () => void sound.resume(), { capture: true });
   }
   enter(START);
-  run();
+  follow();
 
   if (debug) {
     const jump = (screen: Flow['screen'], scene: Flow['scene'] = 0, seconds = 0) => {

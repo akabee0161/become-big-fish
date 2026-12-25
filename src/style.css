@@ -372,10 +372,16 @@ canvas {
   stroke: #fff;
   stroke-width: 2;
 }
-.title .small {
+.panel > .sound-button {
   position: absolute;
   top: max(10px, env(safe-area-inset-top));
   right: max(12px, env(safe-area-inset-right));
+}
+/* 泳いでいる間と同じ所に置く。右どなりは、とめる・とばすの場所 */
+.pause > .sound-button,
+.retry > .sound-button,
+.finale > .sound-button {
+  right: calc(max(12px, env(safe-area-inset-right)) + 56px);
 }
 .small:focus-visible {
   outline: 3px solid #fff;

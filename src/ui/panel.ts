@@ -19,11 +19,27 @@ export const icon = (name: keyof typeof ICONS) =>
 export const clock = (seconds: number) =>
   `<p class="clock">${icon('clock')}<span>${formatSeconds(seconds)}</span></p>`;
 
-/** 画面の上に重ねる 1 枚。html の中のボタンを押すと onPress を呼ぶ */
-export function createPanel(name: string, html: string, onPress: () => void): HTMLElement {
+/**
+ * ボタンが押されたら press を呼ぶ。
+ * ほかの指で泳いでいる間は、ブラウザが click を出さないので、指を離したことで判断する。
+ * click は、キーボードで押したとき（detail が 0）だけ使う
+ */
+export function onPress(button: Element | null, press: () => void): void {
+  button?.addEventListener('pointerup', (event) => {
+    const { button: which, clientX: x, clientY: y } = event as PointerEvent;
+    const { left, right, top, bottom } = button.getBoundingClientRect();
+    if (which === 0 && x >= left && x <= right && y >= top && y <= bottom) press();
+  });
+  button?.addEventListener('click', (event) => {
+    if ((event as MouseEvent).detail === 0) press();
+  });
+}
+
+/** 画面の上に重ねる 1 枚。html の中の最初のボタンを押すと press を呼ぶ */
+export function createPanel(name: string, html: string, press: () => void): HTMLElement {
   const root = document.createElement('div');
   root.className = `panel ${name}`;
   root.innerHTML = html;
-  root.querySelector('button')?.addEventListener('click', onPress);
+  onPress(root.querySelector('button'), press);
   return root;
 }

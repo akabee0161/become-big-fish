@@ -185,6 +185,44 @@ export const SCRIPTS = {
       if ((await screenOf(page)) !== 'select') complain('選ぶ画面へ戻らない');
     },
   },
+  twoFingers: {
+    // 1 本の指で泳いだまま、別の指でボタンを押せるか。滝のぼりと止める画面でも音を消せるか
+    async play(page, shoot, complain) {
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 });
+      const swim = { x: 150, y: 550, id: 1 };
+      const touch = (type, touchPoints) =>
+        cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+      const tap = async (locator) => {
+        const { x, y, width, height } = await locator.boundingBox();
+        const thumb = { x: x + width / 2, y: y + height / 2, id: 2 };
+        await touch('touchStart', [swim, thumb]);
+        await touch('touchEnd', [thumb]); // 離す指だけを渡す
+      };
+      const label = () => page.locator('.sound-button').getAttribute('aria-label');
+      await jump(page, 'play');
+      await advance(page, 0.5);
+      await touch('touchStart', [swim]);
+      await tap(page.locator('.sound-button'));
+      if ((await label()) !== 'おとを だす') complain('泳ぎながら音を消せない');
+      await tap(page.locator('.corner [aria-label="とめる"]'));
+      if ((await screenOf(page)) !== 'pause') complain('泳ぎながら止められない');
+      await shoot('pause');
+      await tap(page.locator('.pause .sound-button'));
+      if ((await label()) !== 'おとを けす') complain('止める画面で音を出せない');
+      await tap(page.locator('.pause .round').first());
+      if ((await screenOf(page)) !== 'play') complain('指を置いたまま、続きに戻れない');
+      if (!(await page.locator('.corner .sound-button').isVisible()))
+        complain('音のボタンが戻らない');
+      await touch('touchEnd', [swim]);
+      await jump(page, 'finale');
+      await advance(page, 4);
+      await page.locator('.finale .sound-button').click();
+      if ((await label()) !== 'おとを だす') complain('滝のぼりで音を消せない');
+      if ((await screenOf(page)) !== 'finale') complain('音のボタンで滝のぼりが飛ぶ');
+      await shoot('finale');
+    },
+  },
   falls: {
     // 滝のぼり。終わりまで飛ばさずに見て、終わりの画面でも竜が動くか
     async play(page, shoot, complain) {

@@ -5,7 +5,14 @@ import { type Sound, createSound } from './sound';
 
 /** 音源の代わり。鳴らした MML と音量だけを覚える */
 function fakeAudio() {
-  const log = { songs: [] as string[], effects: [] as string[], master: 1, resumed: 0, stopped: 0 };
+  const log = {
+    songs: [] as string[],
+    effects: [] as string[],
+    master: 1,
+    resumed: 0,
+    stopped: 0,
+    suspended: 0,
+  };
   const audio = {
     load: (mml: string) => mml,
     playBgm: (mml: string) => log.songs.push(mml),
@@ -20,6 +27,11 @@ function fakeAudio() {
       log.resumed++;
     },
     on: () => () => {},
+    context: {
+      suspend: async () => {
+        log.suspended++;
+      },
+    },
   };
   return { log, audio: audio as unknown as FmAudio };
 }
@@ -74,6 +86,31 @@ describe('音', () => {
     expect(init).toHaveBeenCalledTimes(1);
     expect(log.songs).toEqual([SONGS.title]);
     expect(log.resumed).toBeGreaterThan(1);
+  });
+
+  it('準備の途中で遊びが止まったら、止まっている間は鳴らさず、戻ると鳴る', async () => {
+    const { log, audio } = fakeAudio();
+    const sound = createSound(async () => audio);
+    sound.song('title');
+    const ready = sound.resume();
+    sound.setHeld(true);
+    await ready;
+    expect(log.suspended).toBe(1);
+    await sound.resume();
+    expect(log.resumed).toBe(0);
+    sound.setHeld(false);
+    expect(log.resumed).toBe(1);
+  });
+
+  it('遊びが止まると音も止まり、戻ると続く', async () => {
+    const { log, audio } = fakeAudio();
+    const sound = createSound(async () => audio);
+    await sound.resume();
+    const before = log.resumed;
+    sound.setHeld(true);
+    expect(log.suspended).toBe(1);
+    sound.setHeld(false);
+    expect(log.resumed).toBe(before + 1);
   });
 
   it('消音の間に effect を呼んでも鳴らず、解除すると今の曲が聞こえる', async () => {

@@ -4,7 +4,7 @@ import type { Touch } from '../input';
 import { HEARTS } from '../rules/scene';
 import type { Foe, GameEvent, SceneState } from '../rules/types';
 import { hollowAngle } from '../view/gate';
-import { icon } from './panel';
+import { icon, onPress } from './panel';
 
 const HEART = 'M12 21C5 15 2 11 2 7.5A5.2 5.2 0 0 1 12 5a5.2 5.2 0 0 1 10 2.5C22 11 19 15 12 21Z';
 const CRACK = 'M12 5l-2.5 5 4 2.5-3 5';
@@ -13,6 +13,8 @@ const HAND =
 
 export interface Hud {
   root: HTMLElement;
+  /** 右上の、ボタンを並べる所 */
+  corner: HTMLElement;
   /** lit は、光が門に着いた数 */
   update(state: SceneState, view: { lit: number; camera: THREE.Camera }, touch: Touch | null): void;
   react(events: GameEvent[]): void;
@@ -69,8 +71,9 @@ export function createHud(state: SceneState, onPause: () => void, soundButton: H
     HTMLElement,
     HTMLElement,
   ];
-  root.querySelector('button')?.addEventListener('click', onPause);
-  find('.corner').prepend(soundButton);
+  onPress(root.querySelector('button'), onPause);
+  const corner = find('.corner');
+  corner.prepend(soundButton);
   const knob = stick.firstElementChild as HTMLElement;
   const circles = [...gate.querySelectorAll('circle')];
 
@@ -100,6 +103,7 @@ export function createHud(state: SceneState, onPause: () => void, soundButton: H
 
   return {
     root,
+    corner,
     update(now, { lit, camera }, touch) {
       [...heartBox.children].forEach((heart, i) => heart.classList.toggle('lost', i >= now.hp));
       heartBox.setAttribute('aria-label', `ハート ${now.hp}`);
