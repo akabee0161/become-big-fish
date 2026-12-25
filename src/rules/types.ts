@@ -63,9 +63,13 @@ export interface SceneConfig {
   tuning: FoeTuning;
 }
 
+export type StageId = 'koi' | 'tuna';
+
 export interface StageConfig {
-  id: 'koi';
+  id: StageId;
   name: string;
+  /** 遊びの進む速さ。コイを 1 とした倍率 */
+  pace: number;
   scenes: readonly [SceneConfig, SceneConfig, SceneConfig];
 }
 

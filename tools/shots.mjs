@@ -359,6 +359,34 @@ export const SCRIPTS = {
       await shoot('finale');
     },
   },
+  retryHome: {
+    // やられた画面から、選ぶ画面へ戻れるか。↻ と家が、縦でも横でも重ならないか
+    async play(page, shoot, complain) {
+      for (const [label, width, height] of [
+        ['tall', 390, 760],
+        ['wide', 760, 390],
+      ]) {
+        await page.setViewportSize({ width, height });
+        await jump(page, 'play', 1);
+        await loseNow(page);
+        await advance(page, 1.5);
+        await page.waitForTimeout(1400); // ボタンが現れる動きを待つ
+        await checkButton(page, complain, label);
+        const again = await page.locator('.retry .round').first().boundingBox();
+        const home = await page.locator('.retry .quiet-button').boundingBox();
+        if (home.x < again.x + again.width) complain(`${label}: ↻ と家が重なる`);
+        if (home.width < 48 || home.width >= again.width) complain(`${label}: 家の大きさが違う`);
+        if (home.x + home.width > width || home.y + home.height > height)
+          complain(`${label}: 家がはみ出す`);
+        const focused = await page.evaluate(() => document.activeElement?.ariaLabel);
+        if (focused !== 'もういちど') complain(`${label}: 始めに ${focused} が選ばれている`);
+        await shoot(label);
+        await page.locator('.retry .quiet-button').click();
+        if ((await screenOf(page)) !== 'select') complain(`${label}: 選ぶ画面へ戻らない`);
+        if (await page.evaluate(() => !!window.game.state())) complain('前の場面が残る');
+      }
+    },
+  },
   retryKey: {
     // やり直しを、キーボードだけで始められるか。最後にかまれた赤い光も出るか
     async play(page, _shoot, complain) {

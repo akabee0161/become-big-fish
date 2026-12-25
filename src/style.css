@@ -301,8 +301,14 @@ canvas {
 .retry {
   justify-content: flex-end;
 }
+.retry .choices {
+  align-items: center;
+}
 .retry .round {
   animation: arrive 0.3s 1s backwards;
+}
+.retry .quiet-button {
+  width: clamp(52px, 14vmin, 72px);
 }
 @keyframes arrive {
   from {

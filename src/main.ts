@@ -17,7 +17,7 @@ import {
 } from './rules/intro';
 import { seeded } from './rules/rnd';
 import { newScene, tick } from './rules/scene';
-import type { GameEvent, SceneState, Want } from './rules/types';
+import type { GameEvent, SceneState, StageConfig, StageId, Want } from './rules/types';
 import { loadBest, saveBest } from './save';
 import { KOI } from './stages/koi';
 import './style.css';
@@ -38,6 +38,9 @@ import { type SceneView, createSceneView } from './view/scene-view';
 const FINGER_SECONDS = 8;
 /** がけの岩や木の並びを決める種 */
 const FALLS_SEED = 10;
+
+/** ステージの表。マグロは、設定の表ができるまでコイを入れておく */
+const STAGES: Record<StageId, StageConfig> = { koi: KOI, tuna: KOI };
 
 /** 出来事ごとの効果音 */
 const EFFECT_OF: Partial<Record<GameEvent, EffectId>> = {
@@ -89,6 +92,7 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
   const rnd = Math.random;
   const storage = () => window.localStorage;
   let flow = START;
+  const stage = () => STAGES[flow.stage];
   let lobby: LobbyView | undefined;
   let playing: Playing | undefined;
   /** 滝のぼり。終わりの画面の後ろでも動き続ける */
@@ -127,7 +131,7 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
    * 新しい方を 1 回描いてから古い方を片付け、同じシェーダーを使い回す
    */
   function openScene(layout?: SceneState['layout']): Playing {
-    const config = KOI.scenes[flow.scene];
+    const config = stage().scenes[flow.scene];
     const state = newScene(config, layout ?? makeLayout(config.place, rnd), rnd);
     const next = {
       state,
@@ -203,7 +207,7 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
         break;
       case 'retry':
         playing?.hud.root.classList.add('quiet');
-        showPanel(createRetry(tap));
+        showPanel(createRetry(tap, () => dispatch({ type: 'quit' })));
         break;
       case 'finale':
         openFinale();
@@ -238,8 +242,8 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
   function enterEnd(): void {
     finalePanel = undefined;
     (finale ?? openFinale()).skip();
-    const old = loadBest(storage).koi;
-    saveBest(storage, 'koi', flow.seconds);
+    const old = loadBest(storage)[flow.stage];
+    saveBest(storage, flow.stage, flow.seconds);
     showPanel(createEnd(flow.seconds, old === undefined || flow.seconds < old, tap));
   }
 
@@ -252,15 +256,16 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
   }
 
   function stepPlay({ state, view, hud }: Playing, dt: number, want: Want | null): void {
+    const { pace } = stage();
     dispatch({ type: 'tick', dt });
-    const events = tick(state, want, dt, rnd);
+    const events = tick(state, want, dt * pace, rnd);
     view.update(state, events, dt);
     hud.react(events);
     for (const event of events) {
       const effect = EFFECT_OF[event];
       if (effect) sound.effect(effect);
     }
-    if (state.time > FINGER_SECONDS) hud.hideFinger();
+    if (state.time > FINGER_SECONDS * pace) hud.hideFinger();
     hud.update(state, view, input.touch());
     if (state.over) dispatch({ type: state.over });
   }
@@ -350,9 +355,14 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
   follow();
 
   if (debug) {
-    const jump = (screen: Flow['screen'], scene: Flow['scene'] = 0, seconds = 0) => {
-      flow = { screen, scene, seconds };
-      enter({ screen: 'select', scene: 0, seconds: 0 });
+    const jump = (
+      screen: Flow['screen'],
+      scene: Flow['scene'] = 0,
+      seconds = 0,
+      stage: StageId = 'koi',
+    ) => {
+      flow = { screen, stage, scene, seconds };
+      enter({ screen: 'select', stage, scene: 0, seconds: 0 });
     };
     const play = (seconds: number, want: Want | null = null) => {
       for (let i = 0; i < Math.round(seconds * 60); i++) step(1 / 60, want);

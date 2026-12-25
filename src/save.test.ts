@@ -61,3 +61,20 @@ it.each([Number.NaN, 0, -1, Number.POSITIVE_INFINITY])('秒数 %s は残さな�
   expect(saveBest(open, 'koi', seconds)).toEqual({});
   expect(saved()).toBeUndefined();
 });
+
+it('コイの記録を残したまま、マグロの記録を足せる', () => {
+  const { open } = fakeStorage('{"koi":60}');
+  expect(saveBest(open, 'tuna', 90)).toEqual({ koi: 60, tuna: 90 });
+  expect(loadBest(open)).toEqual({ koi: 60, tuna: 90 });
+});
+
+it.each([
+  ['{"koi":"x","tuna":90}', { tuna: 90 }],
+  ['{"koi":60,"tuna":-1}', { koi: 60 }],
+])('片方だけ壊れた %s は、もう片方を残す', (saved, best) => {
+  expect(loadBest(fakeStorage(saved).open)).toEqual(best);
+});
+
+it('知らない名前の記録は読まない', () => {
+  expect(loadBest(fakeStorage('{"shark":5}').open)).toEqual({});
+});
