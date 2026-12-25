@@ -29,7 +29,7 @@
 2. やられた画面から家へ戻り、別の魚を選ぶ → 前のステージの場面・秒数が残らない（Task 1）
 3. コイの記録だけがある保存や、片方だけ壊れた保存 → 正しい方の記録は残り、新しい記録も足せる（Task 1）
 4. 選ぶ画面で 2 本の指が両方の魚を押す → 先に離した方だけで始まり、途中で入れ替わらない（Task 7）
-5. 前もって用意している途中で、とめる・家へ戻る・描画が途切れる・先に次へ進む → 止まったりエラーになったりせず、作りかけの物が残らない（Task 9）
+5. 前もって用意している途中で、とめる・家へ戻る・描画が途切れる・先に次へ進む → 止まったりエラーになったりせず、作りかけの物が残らない（Task 10）
 
 ## File Structure
 
@@ -319,17 +319,12 @@ it('jump の長さは 12〜14 秒');
 - [ ] **Step 4:** `npm run songs` で、新しい 4 つに音割れがなく、大きさが今の曲・効果音とそろっていることを見る。台本 `sound` をマグロでも通す
 - [ ] **Step 5:** `git commit -m "feat: 沖の曲とジャンプの曲、新しい効果音を作る"`
 
-### 区切り 1: 新しい音を聴いてもらう
-
-- [ ] 曲 2 つと効果音 2 つを 1 つずつ鳴らせる試聴のページを、非公開の Artifact で作り、リンクを渡して**止まる**。`jump` は、ジャンプの場面と一緒に見られるようにする
-- [ ] 承認された物だけを残す。直しは MIDI の用語で話す。返事を待つ間も Task 9 は進めてよい
-
-### Task 9: 切り替わりで止まる時間を短くする
+### Task 9: 切り替わりで止まる時間を測る
 
 **Files:**
-- Create: `src/stopwatch.ts` `src/prepare.ts`
+- Create: `src/stopwatch.ts`
 - Modify: `src/main.ts` `src/view/scene-view.ts` `src/finales/koi-falls.ts` `src/finales/tuna-jump.ts` `src/places/*.ts` `src/models/*.ts`（絵を作る所に印を付ける） `src/ui/fps-panel.ts` `tools/shots.mjs`
-- Test: `src/stopwatch.test.ts` `src/prepare.test.ts`
+- Test: `src/stopwatch.test.ts`
 
 **Interfaces:**
 - Produces:
@@ -338,7 +333,36 @@ it('jump の長さは 12〜14 秒');
 export type Part = 'shape' | 'picture' | 'shader';
 export interface Stopwatch { time<T>(part: Part, work: () => T): T; take(): Record<Part, number> } // 中で別の part を測ったら、外側から引く。take は合計を返して 0 に戻す
 export function createStopwatch(now: () => number): Stopwatch;
+```
 
+- [ ] **Step 1:** `createStopwatch` のテスト（`it('中で測った絵の時間は、形の時間に入らない')`・`it('仕事が例外を投げても、測り終える')`）を書き、FAIL → 実装 → PASS
+- [ ] **Step 2: 今の停止を測る。** 画面が変わってから 1 秒間でいちばん長いコマの間隔と、その内訳（形・絵・シェーダー）を、`?debug` の表示に `コイ 2 芝居 480ms（形 120・絵 60・シェーダー 300）` の形で出す。シェーダーは `renderer.compile` と最初の 1 回の描画を合わせた時間。台本 `stalls` で両方のステージの全部の切り替わりを表にし、`tools/out/stalls-before.txt` に残す
+- [ ] **Step 3:** `?debug` の表示に、両方のステージの全部の切り替わりの内訳を、遊び終わるまで消さずに並べる。終わりの画面で、1 枚の写真に収まること（縦 390×760）
+- [ ] **Step 4:** `git commit -m "feat: 画面の切り替わりで止まる時間の内訳を出す"`
+
+### 区切り 1: 音を聴き、iPhone で遊んで測ってもらう
+
+設計書では試聴だけだったが、iPhone での内訳を見てから Task 10 の直し方を決めるため、試遊もここに入れる（依頼者が承認、試してもらう回数は 2 回のまま）。
+
+- [ ] 非公開の Artifact を 2 つ作り、リンクを渡して**止まる**
+  - 試聴：曲 2 つと効果音 2 つを 1 つずつ鳴らせるページ。`jump` は、ジャンプの場面と一緒に見られるようにする
+  - 試遊：`?debug` の表示を出した状態で、両方のステージを遊べるページ
+- [ ] 聞くこと：音はこれでよいか、マグロの難しさ、群れに隠れる遊びが説明なしで分かったか、両方のステージを最後まで遊んだ後の数字の写真
+- [ ] 音は、承認された物だけを残す。直しは MIDI の用語で話す
+- [ ] 写真の数字を `docs/stalls.md` に書き、内訳で時間の長い物を確かめる。**Task 10 の手順がその内訳に合わない場合**（例：ほとんどがシェーダーなら、形と絵を細かく分けても短くならない）は、直し方を変えた計画を依頼者に見せ、承認を受けてから進む。返事をもらうまで Task 10 を始めない
+
+### Task 10: 切り替わりで止まる時間を短くする
+
+**Files:**
+- Create: `src/prepare.ts`
+- Modify: `src/main.ts` `src/view/scene-view.ts` `src/finales/koi-falls.ts` `src/finales/tuna-jump.ts` `tools/shots.mjs`
+- Test: `src/prepare.test.ts`
+
+**Interfaces:**
+- Consumes: Task 9 の `stalls` の台本と `tools/out/stalls-before.txt`、区切り 1 の `docs/stalls.md`
+- Produces:
+
+```ts
 export type Steps<T> = Generator<void, T>;          // 1 回の yield が、1 コマの間にする仕事の区切り
 export function finish<T>(steps: Steps<T>): T;      // 残りを一気に作る
 export interface Preparer<T> {
@@ -355,9 +379,7 @@ export function buildKoiFalls(...同じ引数): Steps<Finale>;       // createKo
 export function buildTunaJump(...同じ引数): Steps<Finale>;
 ```
 
-- [ ] **Step 1:** `createStopwatch` のテスト（`it('中で測った絵の時間は、形の時間に入らない')`・`it('仕事が例外を投げても、測り終える')`）を書き、FAIL → 実装 → PASS
-- [ ] **Step 2: 今の停止を測る。** 画面が変わってから 1 秒間でいちばん長いコマの間隔と、その内訳（形・絵・シェーダー）を、`?debug` の表示に `コイ 2 芝居 480ms（形 120・絵 60・シェーダー 300）` の形で出す。シェーダーは `renderer.compile` と最初の 1 回の描画を合わせた時間。台本 `stalls` で両方のステージの全部の切り替わりを表にし、`tools/out/stalls-before.txt` に残す
-- [ ] **Step 3: `prepare.ts` の落ちるテストを書く**
+- [ ] **Step 1: `prepare.ts` の落ちるテストを書く**
 
 ```ts
 it('step 1 回で進むのは 1 つだけ。全部終わると warm、その後の step で touch');
@@ -368,9 +390,9 @@ it('作る途中で例外が出たら忘れ、take は undefined。warm の失�
 it('同じ key を続けて頼んでも、作るのは 1 回');
 ```
 
-- [ ] **Step 4:** FAIL を確かめて実装し、PASS にする
-- [ ] **Step 5:** 場面・滝のぼり・ジャンプを `Steps` に分ける。区切りは、海や池・魚 1 匹・群れ・門などの部品ごと。1 つの仕事がこのサーバーで 12ms を超えたら、さらに分ける。`finally` で、作りかけの物を `disposeTree` で片付ける
-- [ ] **Step 6:** `main.ts` につなぐ。仕事は 3 コマに 1 つ、画面に入って 1 秒たってから、描く直前に進める（`touch` の絵は、同じコマの本番の絵で上書きされる）
+- [ ] **Step 2:** FAIL を確かめて実装し、PASS にする
+- [ ] **Step 3:** 場面・滝のぼり・ジャンプを `Steps` に分ける。区切りは、海や池・魚 1 匹・群れ・門などの部品ごと。1 つの仕事がこのサーバーで 12ms を超えたら、さらに分ける。`finally` で、作りかけの物を `disposeTree` で片付ける
+- [ ] **Step 4:** `main.ts` につなぐ。仕事は 3 コマに 1 つ、画面に入って 1 秒たってから、描く直前に進める（`touch` の絵は、同じコマの本番の絵で上書きされる）
 
 | 今の画面 | 用意する物 |
 |---|---|
@@ -381,11 +403,11 @@ it('同じ key を続けて頼んでも、作るのは 1 回');
 
   - 題と選ぶ画面の水の中は、作った物を捨てずに使い回す
   - 家へ戻ったとき・別のステージを選んだときは、使わない用意を `clear` する。画面が裏に回る・描画が途切れる間は進めない。使う前に `resize` を呼ぶ
-- [ ] **Step 7:** 台本 `prepare` を足す。用意の途中で、とめる・家・別の魚・すぐ次の場面・`WEBGL_lose_context` をそれぞれ行い、エラーが出ず、次の画面が正しく描けること。`memory` を両方のステージの 10 周で通し、2 周目と 10 周目で形・絵・シェーダーの数が同じこと
-- [ ] **Step 8:** `stalls` をもう一度測り、前後の表を `README.md` の測定の所に書く。合格：どの切り替わりも前より長くならず、用意した場面の「形」と「絵」がほぼ 0。遊んでいる間の平均コマ/秒が、用意を切ったときより 5% を超えて落ちない。サーバーの 3D は CPU で描いているので、0.3 秒の合否は iPhone で決める
-- [ ] **Step 9:** `git commit -m "perf: 次の場面を前もって少しずつ用意する"`
+- [ ] **Step 5:** 台本 `prepare` を足す。用意の途中で、とめる・家・別の魚・すぐ次の場面・`WEBGL_lose_context` をそれぞれ行い、エラーが出ず、次の画面が正しく描けること。`memory` を両方のステージの 10 周で通し、2 周目と 10 周目で形・絵・シェーダーの数が同じこと
+- [ ] **Step 6:** `stalls` をもう一度測り、前後の表を `README.md` の測定の所に書く。合格：どの切り替わりも前より長くならず、用意した場面の「形」と「絵」がほぼ 0。遊んでいる間の平均コマ/秒が、用意を切ったときより 5% を超えて落ちない。サーバーの 3D は CPU で描いているので、0.3 秒の合否は iPhone で決める
+- [ ] **Step 7:** `git commit -m "perf: 次の場面を前もって少しずつ用意する"`
 
-### Task 10: 仕上げと記録
+### Task 11: 仕上げと記録
 
 **Files:**
 - Modify: `README.md` `CLAUDE.md` `HANDOVER.md` `ISSUES.md` `docs/balance.md`

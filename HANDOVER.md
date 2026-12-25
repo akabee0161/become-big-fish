@@ -7,10 +7,11 @@
 2. マグロのステージ ← 今ここ
 3. サメのステージ
 4. 公開と ankardo への掲載
-段階: 実装計画
+段階: 実装（11 タスク中 0）
 次にやること:
-- マグロの実装計画を依頼者に確かめてもらい、進め方を選んでもらう
-- 計画のとおりにマグロのステージを作る
+- マグロの実装計画を、ネイティブ方式で区切り 1 まで実装する
+- 区切り 1 で、音の試聴と iPhone の試遊（止まる時間の数字）を頼む
+- 数字を見て直し方を決め、残りを作る
 
 ## 決まったこと
 
@@ -30,5 +31,5 @@
 - 設計書: `docs/superpowers/specs/2026-12-25-become-big-fish-design.md`（承認済み）
 - マグロの設計書: `docs/superpowers/specs/2026-12-25-tuna-stage-design.md`（承認済み）
 - コイの実装計画: `docs/superpowers/plans/2026-12-25-koi-stage.md`（完了）
-- マグロの実装計画: `docs/superpowers/plans/2026-12-25-tuna-stage.md`（確認待ち）
+- マグロの実装計画: `docs/superpowers/plans/2026-12-25-tuna-stage.md`（承認済み。止まる時間は、区切り 1 で iPhone の内訳を見てから直す）
 - 見本: コイは `docs/prototype/`、マグロは `docs/prototype-tuna/`（`npx vite build docs/prototype-tuna --base ./ --outDir <出力先>`）
