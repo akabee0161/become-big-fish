@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { disposeTree } from '../graphics/dispose';
+import { softDot } from '../graphics/soft-dot';
 import { seeded } from '../rules/rnd';
 import type { Layout, Rnd } from '../rules/types';
 import {
@@ -54,15 +55,6 @@ function streaks(): THREE.CanvasTexture {
   texture.repeat.set(3, 1);
   return texture;
 }
-
-const softDot = () =>
-  paint([32, 32], (g) => {
-    const shade = g.createRadialGradient(16, 16, 1, 16, 16, 15);
-    shade.addColorStop(0, 'rgba(255,255,255,1)');
-    shade.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = shade;
-    g.fillRect(0, 0, 32, 32);
-  });
 
 /** 門の奥に落ちる滝と、白い泡 */
 function makeFalls(rnd: Rnd) {

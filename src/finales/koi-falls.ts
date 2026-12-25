@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { disposeTree } from '../graphics/dispose';
+import { softDot } from '../graphics/soft-dot';
 import { makeDragon } from '../models/dragon';
 import { makeKoi } from '../models/koi';
 import { koiSkin } from '../models/koi-skin';
@@ -95,15 +96,6 @@ const paintSky = () =>
     shade.addColorStop(1, COLORS.sky[2]);
     g.fillStyle = shade;
     g.fillRect(0, 0, 4, 256);
-  });
-
-const paintDot = () =>
-  paint(32, 32, (g) => {
-    const shade = g.createRadialGradient(16, 16, 1, 16, 16, 15);
-    shade.addColorStop(0, 'rgba(255,255,255,1)');
-    shade.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = shade;
-    g.fillRect(0, 0, 32, 32);
   });
 
 const matte = (color: string, roughness = 0.95) =>
@@ -294,7 +286,7 @@ export function createKoiFalls(renderer: THREE.WebGLRenderer, rnd: Rnd): Finale 
   sun.position.set(6, 9, 10);
   scene.add(new THREE.HemisphereLight('#eef6ff', '#8a8a68', 2.2), sun);
 
-  const dot = paintDot();
+  const dot = softDot();
   const land = makeLand(rnd);
   const water = makeWater(rnd);
   const foam = makePuffs({ count: 150, size: 1.5, opacity: 0.7 }, dot, rnd);
