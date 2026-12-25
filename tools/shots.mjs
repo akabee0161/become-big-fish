@@ -5,6 +5,14 @@ const advance = (page, seconds, want = null) =>
 const jump = (page, screen, scene = 0, seconds = 0, stage = 'koi') =>
   page.evaluate((args) => window.game.jump(...args), [screen, scene, seconds, stage]);
 
+/** 同じ台本を、両方のステージで続けて行う。撮った絵の名前には、ステージの名前が付く */
+const onBothStages = (play) => async (page, shoot, complain) => {
+  for (const stage of ['koi', 'tuna']) {
+    const shootStage = (label) => shoot(label ? `${stage}-${label}` : stage);
+    await play(page, shootStage, complain, stage);
+  }
+};
+
 const screenOf = (page) => page.evaluate(() => window.game.flow().screen);
 
 /** 口の先にエサを置いて、count 個食べさせる */
@@ -164,39 +172,78 @@ export const SCRIPTS = {
     },
   },
   rescue: {
-    async play(page, shoot) {
-      await jump(page, 'intro', 1);
+    play: onBothStages(async (page, shoot, _complain, stage) => {
+      await jump(page, 'intro', 1, 0, stage);
       for (const [label, seconds] of Object.entries({ a: 0.7, b: 0.9, c: 1, d: 1 })) {
         await advance(page, seconds);
         await shoot(label);
       }
-    },
+    }),
   },
   scare: {
-    async play(page, shoot) {
-      await jump(page, 'intro', 2);
+    play: onBothStages(async (page, shoot, _complain, stage) => {
+      await jump(page, 'intro', 2, 0, stage);
       await advance(page, 0.4);
       await shoot('seen');
       await advance(page, 0.7);
       await shoot('flee');
-    },
+    }),
   },
   hidden: {
-    async play(page, shoot) {
-      await jump(page, 'play', 1);
-      await place(page, { x: 5.5, z: 6 });
+    // 隠れると自分が透け、追っていた敵が「？」を出すか
+    play: onBothStages(async (page, shoot, complain, stage) => {
+      await jump(page, 'play', 1, 0, stage);
+      await page.evaluate(() => {
+        const state = window.game.state();
+        const { x, z } = state.hides[0];
+        Object.assign(state.me, { x: x - 0.5, z });
+        Object.assign(state.foes[0], { x: x + 4.5, y: 2, z, h: Math.PI, mode: 'chase', left: 4 });
+      });
       await advance(page, 0.3);
       await shoot();
-    },
+      const { hidden, lost } = await page.evaluate(() => {
+        const state = window.game.state();
+        return { hidden: state.hidden, lost: state.foes[0].lost };
+      });
+      if (!hidden || lost <= 0) complain(`${stage}: 隠れても見失わない`);
+    }),
   },
   chased: {
-    async play(page, shoot) {
-      await jump(page, 'play', 1);
+    play: onBothStages(async (page, shoot, _complain, stage) => {
+      await jump(page, 'play', 1, 0, stage);
       await page.evaluate(() => {
         Object.assign(window.game.state().foes[0], { x: -6, z: 1, h: 0, mode: 'chase', left: 4 });
       });
       await advance(page, 0.3);
       await shoot();
+    }),
+  },
+  knock: {
+    // サメが飛ばされて消えるか。最後の 1 匹に当てた直後に門をくぐっても、続けられるか
+    async play(page, shoot, complain) {
+      const hit = (no) =>
+        page.evaluate((i) => {
+          const { me, foes } = window.game.state();
+          const [x, z] = [me.x + Math.cos(me.h) * 1.6, me.z - Math.sin(me.h) * 1.6];
+          Object.assign(foes[i], { x, y: me.y, z });
+          window.game.advance(1 / 60);
+        }, no);
+      await jump(page, 'play', 2, 0, 'tuna');
+      await advance(page, 0.3);
+      await hit(0);
+      await shoot('0');
+      await advance(page, 0.4);
+      await shoot('0.4');
+      await advance(page, 0.6);
+      await shoot('1');
+      await advance(page, 1);
+      await shoot('2');
+      await hit(1);
+      await place(page, { x: 14.6, z: 0, h: 0, rate: 0 });
+      await hit(2);
+      if (!(await page.evaluate(() => window.game.state().open))) complain('門が開かない');
+      await advance(page, 1);
+      if ((await screenOf(page)) !== 'finale') complain('門をくぐれない');
     },
   },
   pause: {
@@ -360,8 +407,10 @@ export const SCRIPTS = {
   },
   lost: {
     // 端末に 3D の描画を取り上げられても、返ったら続きから遊べるか
-    async play(page, shoot, complain) {
-      await jump(page, 'play', 1);
+    play: onBothStages(async (page, shoot, complain, stage) => {
+      await jump(page, 'play', 1, 0, stage);
+      // 前のステージで途切れたとき、消えた物を片付けようとした分のエラーは読み捨てる
+      await page.evaluate(() => window.game.gl.getError());
       await advance(page, 1);
       await page.evaluate(() => {
         window.game.lose = window.game.gl.getExtension('WEBGL_lose_context');
@@ -386,11 +435,12 @@ export const SCRIPTS = {
       if ((await time()) > before + 1) complain('描けない間の分を、まとめて進める');
       await page.evaluate(() => window.game.pause());
       await shoot();
-      if (await page.evaluate(() => window.game.gl.getError())) complain('WebGL のエラー');
-      await jump(page, 'finale');
+      const error = await page.evaluate(() => window.game.gl.getError());
+      if (error) complain(`WebGL のエラー ${error}`);
+      await jump(page, 'finale', 0, 0, stage);
       await advance(page, 10);
       await shoot('finale');
-    },
+    }),
   },
   retryHome: {
     // やられた画面から、選ぶ画面へ戻れるか。↻ と家が、縦でも横でも重ならないか

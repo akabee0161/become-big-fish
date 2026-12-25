@@ -1,18 +1,18 @@
 import * as THREE from 'three';
 import { disposeTree } from '../graphics/dispose';
-import { type FishModel, makeKoi } from '../models/koi';
+import { type FishModel, makeFish } from '../models';
 import { makePlace } from '../places';
 import { type Actor, RESCUE_SECONDS, rescueAt, scareAt } from '../rules/intro';
 import { sizeOf } from '../rules/scene';
-import { moveForward } from '../rules/swim';
-import type { Fish, Foe, GameEvent, Hide, Rnd, SceneState } from '../rules/types';
+import type { Fish, FishId, GameEvent, Hide, Rnd, SceneState, StageConfig } from '../rules/types';
 import { createFollowCamera } from './camera';
 import { makeDizzyStars } from './dizzy';
+import { makeFoes, placeFish } from './foes';
 import { makeDepthLines, makeEatRing, makeFoodView } from './food';
 import { makeGate } from './gate';
 import { makeLightPath, makeOrbs, makePointer } from './guides';
-import { type MarkKind, makeMark } from './marks';
 import { fitToWindow } from './renderer';
+import { makeShoals } from './shoals';
 
 export interface SceneView {
   camera: THREE.PerspectiveCamera;
@@ -29,49 +29,64 @@ export interface SceneView {
 /** 芝居の終わりに、いつもの視点へ戻り始める秒数 */
 const RETURN_AT = RESCUE_SECONDS - 0.9;
 const PREY_SIZE = 0.6;
-const HIDDEN_OPACITY = 0.45;
 
-/** 敵の見た目の大きさ。hunt では、自分より小さく見せる */
-const foeSize = (state: SceneState) => (state.config.kind === 'hunt' ? 1.25 : 1.9);
-
-function place(model: FishModel, fish: Fish, lean: number): void {
-  model.root.position.set(fish.x, fish.y, fish.z);
-  model.root.rotation.set(-fish.rate * lean, fish.h, fish.p);
+/**
+ * 自分の泳ぎ方。beats は 1 秒に尾を振る回数で、曲がるときは moreBeats × 曲がる速さだけ増える。
+ * lean・bend は曲がるときの傾き・反り、amp は尾の振れの大きさ、hidden は隠れたときの濃さ
+ */
+interface MyLook {
+  beats: number;
+  moreBeats: number;
+  lean: number;
+  bend: number;
+  amp: number;
+  hidden: number;
 }
+const KOI_LOOK: MyLook = {
+  beats: 1.1,
+  moreBeats: 0.35,
+  lean: 0.16,
+  bend: 0.13,
+  amp: 0.19,
+  hidden: 0.45,
+};
+const SEA_LOOK: MyLook = {
+  beats: 2.1,
+  moreBeats: 0.4,
+  lean: 0.28,
+  bend: 0.07,
+  amp: 0.2,
+  hidden: 0.5,
+};
+const LOOKS: Record<FishId, MyLook> = {
+  'white-koi': KOI_LOOK,
+  'red-koi': KOI_LOOK,
+  tuna: SEA_LOOK,
+  'gold-tuna': SEA_LOOK,
+  shark: SEA_LOOK,
+};
 
 /** 芝居の位置を、泳ぐ物の形にそろえる */
 const swimmer = (actor: Actor, y: number): Fish => ({ ...actor, y, p: 0, rate: 0 });
 
-function markOf(foe: Foe, over: SceneState['over']): MarkKind {
-  if (over) return 'none';
-  if (foe.lost > 0) return 'lost';
-  return foe.mode === 'warn' || foe.mode === 'chase' ? 'seen' : 'none';
-}
-
-function makeFoes(state: SceneState) {
-  const size = foeSize(state);
-  return state.foes.map((_, i) => {
-    const model = makeKoi('red');
-    model.root.scale.set(size * 1.15, size * 0.9, size * 1.15);
-    return { model, mark: makeMark(), beat: i * 0.3, leaving: undefined as Fish | undefined };
-  });
-}
-
 /** 1 つの場面を描く。規則の状態は読むだけで、変えない */
 export function createSceneView(
   renderer: THREE.WebGLRenderer,
+  stage: StageConfig,
   first: SceneState,
   rnd: Rnd,
 ): SceneView {
   const { config, layout } = first;
+  const look = LOOKS[stage.fish.me];
   const scene = new THREE.Scene();
   const placeView = makePlace(config.place, layout, rnd);
   const { groundAt } = placeView;
   scene.background = placeView.water;
   scene.fog = new THREE.Fog(placeView.water, 15, 46);
   const follow = createFollowCamera(first.me);
-  const me = makeKoi('white');
-  const foes = makeFoes(first);
+  const me = makeFish(stage.fish.me);
+  const foes = makeFoes(stage, first);
+  const shoals = config.shoals > 0 ? makeShoals(config.shoals, rnd) : undefined;
   const food = makeFoodView(first.food.length);
   const lines = makeDepthLines(first.food.length + first.foes.length + 2, groundAt);
   const ring = makeEatRing();
@@ -83,7 +98,8 @@ export function createSceneView(
   const stars = makeDizzyStars();
   scene.add(placeView.root, me.root, food.mesh, lines.mesh, ring.mesh);
   scene.add(gate.root, orbs.mesh, path.mesh, pointer.mesh, stars.root);
-  for (const { model, mark } of foes) scene.add(model.root, mark.root);
+  for (const root of foes.roots) scene.add(root);
+  if (shoals) scene.add(shoals.mesh);
 
   let time = 0;
   let beat = 0;
@@ -106,7 +122,8 @@ export function createSceneView(
   function react(state: SceneState, events: GameEvent[]): void {
     for (const event of events) {
       if (event === 'eat' || event === 'eatfoe') celebrate(state);
-      if (event === 'bite') follow.shake();
+      const knocked = event === 'eatfoe' && stage.foeExit === 'knocked';
+      if (event === 'bite' || knocked) follow.shake();
     }
   }
 
@@ -121,12 +138,12 @@ export function createSceneView(
   }
 
   function drawMe({ me: fish, safe, hidden }: SceneState, dt: number): void {
-    beat += dt * (1.1 + Math.abs(fish.rate) * 0.35);
-    place(me, fish, 0.16);
+    beat += dt * (look.beats + Math.abs(fish.rate) * look.moreBeats);
+    placeFish(me, fish, look.lean);
     me.root.scale.setScalar(size * (1 + 0.1 * ring.strength()));
     me.root.visible = safe === 0 || Math.floor(time * 9) % 2 === 0;
-    me.setPose({ beat, turn: -fish.rate * 0.13, amp: 0.19 });
-    if (config.kind === 'hide') me.setOpacity(hidden ? HIDDEN_OPACITY : 1);
+    me.setPose({ beat, turn: -fish.rate * look.bend, amp: look.amp });
+    if (config.kind === 'hide') me.setOpacity(hidden ? look.hidden : 1);
   }
 
   /** やられた後。横に傾いて、ゆっくり沈む */
@@ -141,38 +158,13 @@ export function createSceneView(
     stars.update(position, fish, size, follow.camera, time);
   }
 
-  function drawFoe(view: (typeof foes)[number], fish: Fish, mark: MarkKind, pace: number): void {
-    view.beat += pace;
-    place(view.model, fish, 0.1);
-    view.model.setPose({ beat: view.beat, turn: -fish.rate * 0.15, amp: 0.15 });
-    view.mark.show(mark, fish);
-  }
-
-  /** 自分がやられた後。その場に重ならないよう、曲がりながら泳ぎ去る */
-  function drawLeaving(view: (typeof foes)[number], foe: Foe, dt: number): void {
-    view.leaving ??= { ...foe, p: 0, rate: 1 };
-    view.leaving.h += dt * 0.8;
-    moveForward(view.leaving, dt * 5);
-    drawFoe(view, view.leaving, 'none', dt * 1.5);
-  }
-
-  function drawFoes(state: SceneState, dt: number): void {
-    foes.forEach((view, i) => {
-      const foe = state.foes[i];
-      const visible = !!foe && !foe.gone;
-      view.model.root.visible = visible;
-      view.mark.root.visible = visible;
-      if (!visible) return;
-      if (state.over === 'lose') drawLeaving(view, foe, dt);
-      else drawFoe(view, foe, markOf(foe, state.over), dt * (foe.mode === 'walk' ? 0.6 : 1.5));
-    });
-  }
-
-  function drawCommon(state: SceneState, others: Fish[], dt: number): void {
+  /** others は、自分のほかに泳いでいる物。dodged は、群れの小魚がよける相手 */
+  function drawCommon(state: SceneState, others: Fish[], dodged: Fish, dt: number): void {
     time += dt;
     size += (sizeOf(state) - size) * (1 - Math.exp(-dt * 3));
     drawMe(state, dt);
-    drawFoes(state, dt);
+    foes.update(state, dt);
+    shoals?.update(time, state.hides, dodged);
     drawGate(state, dt);
     food.update(state.food);
     lines.update([state.me, ...others, ...state.food.filter(({ wait }) => wait <= 0)]);
@@ -184,19 +176,18 @@ export function createSceneView(
   }
 
   function drawRescue(state: SceneState, hide: Hide, at: number, dt: number): void {
-    const [hunterView] = foes;
     if (!prey) {
-      prey = makeKoi('white');
+      prey = makeFish(stage.fish.me);
       prey.root.scale.setScalar(PREY_SIZE);
       scene.add(prey.root);
     }
     const { prey: small, hunter, mark } = rescueAt(at, hide);
     const preyFish = swimmer(small, 1.5);
     const hunterFish = swimmer(hunter, 1.8);
-    drawCommon(state, [preyFish, hunterFish, ...state.foes.slice(1)], dt);
-    place(prey, preyFish, 0);
-    prey.setPose({ beat: time * (mark === 'lost' ? 0.9 : 2.2), turn: 0, amp: 0.19 });
-    if (hunterView) drawFoe(hunterView, hunterFish, mark === 'chase' ? 'seen' : mark, dt);
+    drawCommon(state, [preyFish, hunterFish, ...state.foes.slice(1)], preyFish, dt);
+    placeFish(prey, preyFish, 0);
+    prey.setPose({ beat: time * (mark === 'lost' ? 0.9 : 2.2), turn: 0, amp: look.amp });
+    foes.drawActor(hunterFish, mark === 'chase' ? 'seen' : mark, 1, dt);
 
     const away = new THREE.Vector3(hide.x - state.me.x, 0, hide.z - state.me.z).normalize();
     const eye = new THREE.Vector3(state.me.x, 8, state.me.z).addScaledVector(away, -4);
@@ -206,11 +197,10 @@ export function createSceneView(
   }
 
   function drawScare(state: SceneState, at: number, dt: number): void {
-    const [foeView] = foes;
     const { foe, mark } = scareAt(at, state.me);
     const fish = swimmer(foe, 2);
-    drawCommon(state, [fish, ...state.foes.slice(1)], dt);
-    if (foeView) drawFoe(foeView, fish, mark, dt * 1.5);
+    drawCommon(state, [fish, ...state.foes.slice(1)], state.me, dt);
+    foes.drawActor(fish, mark, 1.5, dt);
   }
 
   const view: SceneView = {
@@ -224,6 +214,7 @@ export function createSceneView(
       drawCommon(
         state,
         state.foes.filter(({ gone }) => !gone),
+        state.me,
         dt,
       );
       path.update(state, time);

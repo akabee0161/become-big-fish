@@ -133,7 +133,7 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
     const state = newScene(config, layout ?? makeLayout(config.place, rnd), rnd);
     const next = {
       state,
-      view: createSceneView(renderer, state, rnd),
+      view: createSceneView(renderer, stage(), state, rnd),
       hud: createHud(state, () => dispatch({ type: 'pause' }), soundButton),
     };
     next.view.render();
@@ -359,6 +359,7 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
       seconds = 0,
       stage: StageId = 'koi',
     ) => {
+      closeFinale();
       flow = { screen, stage, scene, seconds };
       enter({ screen: 'select', stage, scene: 0, seconds: 0 });
     };
