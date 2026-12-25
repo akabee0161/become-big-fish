@@ -58,3 +58,10 @@ export function makeLayout(_place: PlaceId, rnd: Rnd): Layout {
   const hides: Hide[] = HIDE_SPOTS.map(([x, z]) => ({ x, z, r: HIDE_RADIUS }));
   return { rocks: [...rocks, ...gatePosts()], hides, gate: { ...GATE } };
 }
+
+/** 景色として描く石（門の柱を除く）。size は見た目の大きさ */
+export function rocksToDraw({
+  rocks,
+}: Layout): { x: number; y: number; z: number; size: number }[] {
+  return rocks.slice(0, ROCK_COUNT).map(([x, y, z, r]) => ({ x, y, z, size: r / ROCK_HIT }));
+}
