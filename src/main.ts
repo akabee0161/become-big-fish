@@ -3,7 +3,14 @@ import { stepSeconds } from './clock';
 import { type Flow, type FlowEvent, START, advance } from './flow';
 import { createInput } from './input';
 import { makeLayout } from './places/layout';
-import { RESCUE_SECONDS, SCARE_SECONDS, rescueAt, scareAt, settleFoe } from './rules/intro';
+import {
+  RESCUE_SECONDS,
+  SCARE_SECONDS,
+  canSkip,
+  rescueAt,
+  scareAt,
+  settleFoe,
+} from './rules/intro';
 import { newScene, tick } from './rules/scene';
 import type { SceneState, Want } from './rules/types';
 import { loadBest, saveBest } from './save';
@@ -71,16 +78,32 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
     playing = undefined;
   }
 
-  /** 場面を始めから作る。やり直しでは、石や隠れ場所の位置を変えない */
+  /**
+   * 場面を始めから作る。やり直しでは、石や隠れ場所の位置を変えない。
+   * 新しい方を 1 回描いてから古い方を片付け、同じシェーダーを使い回す
+   */
   function openScene(layout?: SceneState['layout']): Playing {
-    lobby?.dispose();
-    lobby = undefined;
-    closeScene();
     const config = KOI.scenes[flow.scene];
     const state = newScene(config, layout ?? makeLayout(config.place, rnd), rnd);
-    playing = { state, view: createSceneView(renderer, state, rnd), hud: createHud(state) };
-    app.append(playing.hud.root);
-    return playing;
+    const next = { state, view: createSceneView(renderer, state, rnd), hud: createHud(state) };
+    next.view.render();
+    closeScene();
+    lobby?.dispose();
+    lobby = undefined;
+    playing = next;
+    app.append(next.hud.root);
+    return next;
+  }
+
+  /** 芝居の始めの形にしておき、いつもの視点が 1 コマ映らないようにする */
+  function startIntro(): void {
+    const { state, view } = openScene();
+    view.updateIntro(state, 0, 0);
+  }
+
+  function skipIntro(): void {
+    if (flow.screen !== 'intro' || !playing) return;
+    if (canSkip(playing.state.config.kind === 'hide' ? 'hide' : 'hunt', onScreen)) tap();
   }
 
   function openLobby(mode: 'title' | 'select'): void {
@@ -91,7 +114,8 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
 
   function enter(before: Flow): void {
     onScreen = 0;
-    input.reset();
+    // 芝居を飛ばした指は、そのまま泳ぐのに使える。前の場面の指は、芝居に入るときに忘れている
+    if (before.screen !== 'intro') input.reset();
     switch (flow.screen) {
       case 'title':
         openLobby('title');
@@ -102,7 +126,7 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
         showPanel(createSelect(loadBest(storage), () => dispatch({ type: 'pick', stage: 'koi' })));
         break;
       case 'intro':
-        openScene();
+        startIntro();
         showPanel();
         break;
       case 'play':
@@ -192,16 +216,17 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
     renderer.setAnimationLoop(frame);
   };
   const pause = () => {
+    // 芝居を飛ばした指は、そのまま泳ぐのに使える。前の場面の指は、芝居に入るときに忘れている
     input.reset();
     renderer.setAnimationLoop(null);
   };
   document.addEventListener('visibilitychange', () => (document.hidden ? pause() : run()));
   window.addEventListener('resize', () => (playing?.view ?? lobby)?.resize());
   canvas.addEventListener('pointerdown', () => {
-    if (flow.screen === 'intro') tap();
+    skipIntro();
   });
   window.addEventListener('keydown', ({ key }) => {
-    if (flow.screen === 'intro' && (key === 'Enter' || key === ' ')) tap();
+    if (key === 'Enter' || key === ' ') skipIntro();
   });
   enter(START);
   run();

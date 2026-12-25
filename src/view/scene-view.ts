@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { disposeTree } from '../graphics/dispose';
 import { type FishModel, makeKoi } from '../models/koi';
 import { makePlace } from '../places';
 import { type Actor, RESCUE_SECONDS, rescueAt, scareAt } from '../rules/intro';
@@ -6,7 +7,6 @@ import { sizeOf } from '../rules/scene';
 import { moveForward } from '../rules/swim';
 import type { Fish, Foe, GameEvent, Hide, Rnd, SceneState } from '../rules/types';
 import { createFollowCamera } from './camera';
-import { disposeTree } from './dispose';
 import { makeDizzyStars } from './dizzy';
 import { makeDepthLines, makeEatRing, makeFoodView } from './food';
 import { makeGate } from './gate';

@@ -163,6 +163,58 @@ export const SCRIPTS = {
       await shoot();
     },
   },
+  skip: {
+    // 芝居の始めに押しても飛ばず、後で押すと飛び、その指でそのまま曲がれるか
+    async play(page, _shoot, complain) {
+      await jump(page, 'intro', 1);
+      await advance(page, 0.5);
+      await page.mouse.move(200, 500);
+      await page.mouse.down();
+      if ((await screenOf(page)) !== 'intro') complain('始めに押しただけで芝居が飛ぶ');
+      await page.mouse.up();
+      await advance(page, 2.2);
+      await page.mouse.down();
+      if ((await screenOf(page)) !== 'play') complain('見せ終わった後に押しても飛ばない');
+      await page.mouse.move(264, 500);
+      await page.evaluate(() => window.game.advance(1 / 60));
+      if (!(await page.locator('.stick').isVisible())) complain('飛ばした指で操作できない');
+      await page.mouse.up();
+    },
+  },
+  memory: {
+    // 場面を行き来しても、形・絵・シェーダーが増え続けないか
+    async play(page, _shoot, complain) {
+      const lap = async () => {
+        for (const no of [0, 1, 2]) {
+          await jump(page, 'play', no);
+          await advance(page, 0.1);
+        }
+        await jump(page, 'select');
+        await advance(page, 0.1);
+        return page.evaluate(() => {
+          const { memory, programs } = window.game.info;
+          return `形 ${memory.geometries}・絵 ${memory.textures}・シェーダー ${programs.length}`;
+        });
+      };
+      await lap();
+      const second = await lap();
+      await lap();
+      const fourth = await lap();
+      console.log(`memory: 2 周目 ${second} / 4 周目 ${fourth}`);
+      if (second !== fourth) complain('増え続けている');
+    },
+  },
+  retryKey: {
+    // やり直しを、キーボードだけで始められるか。最後にかまれた赤い光も出るか
+    async play(page, _shoot, complain) {
+      await jump(page, 'play', 1);
+      await loseNow(page);
+      if (!(await page.locator('.hit').isVisible())) complain('最後にかまれた光が出ない');
+      await page.waitForTimeout(1500);
+      await page.keyboard.press('Enter');
+      if ((await screenOf(page)) !== 'play') complain('Enter でやり直せない');
+    },
+  },
   touch: {
     // 本物の操作（指）で曲がるか
     live: true,

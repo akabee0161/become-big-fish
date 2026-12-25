@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { disposeTree } from './dispose';
+import { disposeTree } from '../graphics/dispose';
 
 const RADIUS = 3.3;
 const TUBE = 0.45;

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { disposeTree } from '../view/dispose';
+import { disposeTree } from '../graphics/dispose';
 import { type BendUniforms, bendAngle, bendAt, bendUniforms, bendable } from './bend';
 import { NOSE, alongBody, analFin, bodyShape, dorsalFin, sideFin, tailFin } from './koi-shape';
 import { koiSkin, useFinRow } from './koi-skin';

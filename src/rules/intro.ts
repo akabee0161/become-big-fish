@@ -95,3 +95,11 @@ export function settleFoe(state: SceneState, actor: Actor): void {
   if (!foe) return;
   Object.assign(foe, actor, { mode: 'walk', left: state.config.tuning.rest, to: null });
 }
+
+/** 芝居を飛ばせるようになる秒数。水草で助かる所と、赤い魚が逃げ出す所までは見せる */
+const SKIP_FROM = { hide: 2.5, hunt: 1 } as const;
+
+/** うっかり押しただけで飛ばないよう、伝えたいことを見せ終わってから飛ばせるようにする */
+export function canSkip(kind: 'hide' | 'hunt', time: number): boolean {
+  return time >= SKIP_FROM[kind];
+}

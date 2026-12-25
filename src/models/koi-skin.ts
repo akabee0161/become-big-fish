@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { markShared } from '../view/dispose';
+import { markShared } from '../graphics/dispose';
 
 const COLORS = {
   back: '#434b3a',

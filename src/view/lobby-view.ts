@@ -1,9 +1,9 @@
 import * as THREE from 'three';
+import { disposeTree } from '../graphics/dispose';
 import { makeKoi } from '../models/koi';
 import { makePlace } from '../places';
 import { makeLayout } from '../places/layout';
 import { seeded } from '../rules/rnd';
-import { disposeTree } from './dispose';
 import { fitToWindow } from './renderer';
 
 export interface LobbyView {

@@ -308,7 +308,7 @@ canvas {
   from {
     opacity: 0;
     transform: scale(0.4);
-    visibility: hidden;
+    pointer-events: none;
   }
 }
 .end .result {
@@ -332,6 +332,6 @@ canvas {
   background: #fffbe6;
   pointer-events: none;
 }
-.hud.quiet > :not(.top) {
+.hud.quiet > :not(.top, .hit) {
   display: none;
 }

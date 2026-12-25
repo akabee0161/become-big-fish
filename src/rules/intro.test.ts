@@ -1,5 +1,5 @@
 import { KOI } from '../stages/koi';
-import { RESCUE_SECONDS, SCARE_SECONDS, rescueAt, scareAt, settleFoe } from './intro';
+import { RESCUE_SECONDS, SCARE_SECONDS, canSkip, rescueAt, scareAt, settleFoe } from './intro';
 import { seeded } from './rnd';
 import { newScene } from './scene';
 import { startFish } from './swim';
@@ -65,4 +65,12 @@ it('settleFoe は、芝居の終わりの所から場面を始めさせ、すぐ
   settleFoe(state, hunter);
   expect(state.foes[0]).toMatchObject({ ...hunter, mode: 'walk', left: config.tuning.rest });
   expect(flat(hunter, state.me)).toBeGreaterThan(7.5);
+});
+
+it('芝居は、伝えたいことを見せ終わるまで飛ばせない', () => {
+  const lostAt = times(0, RESCUE_SECONDS).find((t) => rescueAt(t, HIDE).mark === 'lost') ?? 0;
+  expect(canSkip('hide', lostAt + 0.5)).toBe(false);
+  expect(canSkip('hide', 2.6)).toBe(true);
+  expect(canSkip('hunt', 0.6)).toBe(false);
+  expect(canSkip('hunt', 1.1)).toBe(true);
 });

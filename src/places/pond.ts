@@ -1,6 +1,6 @@
 import * as THREE from 'three';
+import { disposeTree } from '../graphics/dispose';
 import type { Layout, Rnd } from '../rules/types';
-import { disposeTree } from '../view/dispose';
 import {
   type PlaceView,
   makeFloor,
