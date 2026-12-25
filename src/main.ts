@@ -1,42 +1,71 @@
-import * as THREE from 'three';
-import { makeKoi } from './models/koi';
-import { makePlace } from './places';
+import type * as THREE from 'three';
+import { stepSeconds } from './clock';
+import { createInput } from './input';
 import { makeLayout } from './places/layout';
-import { seeded } from './rules/rnd';
+import { newScene, tick } from './rules/scene';
+import type { SceneState, Want } from './rules/types';
+import { KOI } from './stages/koi';
 import './style.css';
-import { createRenderer, fitToWindow } from './view/renderer';
+import { createRenderer } from './view/renderer';
+import { type SceneView, createSceneView } from './view/scene-view';
 
 const app = document.querySelector<HTMLElement>('#app');
 if (!app) throw new Error('#app がない');
 const canvas = document.createElement('canvas');
 app.append(canvas);
 const renderer = createRenderer(canvas);
+if (renderer) start(renderer);
+else app.innerHTML = '<p class="message">このブラウザでは あそべません</p>';
 
-if (!renderer) {
-  app.innerHTML = '<p class="message">このブラウザでは あそべません</p>';
-} else {
-  const rnd = seeded(7);
-  const place = makePlace('pond', makeLayout('pond', rnd), rnd);
-  const scene = new THREE.Scene();
-  scene.background = place.water;
-  scene.fog = new THREE.Fog(place.water, 15, 46);
-  const white = makeKoi('white');
-  const red = makeKoi('red');
-  white.root.position.set(0, 2, 0);
-  red.root.position.set(0, 2, -1.4);
-  scene.add(place.root, white.root, red.root);
-  const camera = new THREE.PerspectiveCamera(58, 1, 0.1, 60);
-  fitToWindow(renderer, camera);
-  const show = (time: number, eye: [number, number, number]) => {
-    white.setPose({ beat: time * 1.1, turn: 0, amp: 0.19 });
-    red.setPose({ beat: time * 1.1, turn: 0.1, amp: 0.15 });
-    place.update(time, { x: 0, z: 0 });
-    camera.position.set(...eye);
-    camera.lookAt(0, 1.8, -0.5);
-    renderer.render(scene, camera);
+function start(renderer: THREE.WebGLRenderer): void {
+  const input = createInput(canvas);
+  const rnd = Math.random;
+  let no = 0;
+  let state: SceneState;
+  let view: SceneView | undefined;
+
+  function load(next: number): void {
+    no = next;
+    const config = KOI.scenes[no];
+    if (!config) return;
+    input.reset();
+    view?.dispose();
+    state = newScene(config, makeLayout(config.place, rnd), rnd);
+    view = createSceneView(renderer, state, rnd);
+  }
+
+  function step(dt: number, want: Want | null): void {
+    view?.update(state, tick(state, want, dt, rnd), dt);
+    if (state.over === 'next') load((no + 1) % KOI.scenes.length);
+    if (state.over === 'lose') load(no);
+  }
+
+  let lastMs = performance.now();
+  const frame = (nowMs: number) => {
+    step(stepSeconds(nowMs, lastMs), input.read());
+    lastMs = nowMs;
+    view?.render();
   };
-  show(0, [1.5, 3, 3.5]);
+  const run = () => {
+    lastMs = performance.now();
+    renderer.setAnimationLoop(frame);
+  };
+  document.addEventListener('visibilitychange', () => {
+    input.reset();
+    if (document.hidden) renderer.setAnimationLoop(null);
+    else run();
+  });
+  window.addEventListener('resize', () => view?.resize());
+  load(0);
+  run();
+
   if (new URLSearchParams(location.search).has('debug')) {
-    Object.assign(window, { game: { show, info: renderer.info } });
+    const advance = (seconds: number, want: Want | null = null) => {
+      for (let i = 0; i < Math.round(seconds * 60); i++) step(1 / 60, want);
+      view?.render();
+    };
+    const pause = () => renderer.setAnimationLoop(null);
+    const state_ = () => state;
+    Object.assign(window, { game: { advance, load, pause, state: state_, info: renderer.info } });
   }
 }
