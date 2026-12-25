@@ -94,7 +94,7 @@ export function makeSurface(bright: string, dark: string) {
 /** 水底。light は、ゆれる光のもようの色 */
 export function makeFloor(
   groundAt: GroundAt,
-  colors: { a: string; b: string; light: string },
+  colors: { a: string; b: string; light: string; drift?: { x: number; y: number } },
   rnd: Rnd,
 ) {
   const geometry = new THREE.PlaneGeometry(84, 84, 80, 80).rotateX(-Math.PI / 2);
@@ -121,11 +121,12 @@ export function makeFloor(
     }),
   );
   mesh.receiveShadow = true;
-  return { mesh, update: (time: number) => glow.offset.set(time * 0.012, time * 0.009) };
+  const { x, y } = colors.drift ?? { x: 0.012, y: 0.009 };
+  return { mesh, update: (time: number) => glow.offset.set(time * x, time * y) };
 }
 
-function rockShape(): THREE.BufferGeometry {
-  const geometry = new THREE.IcosahedronGeometry(1, 3);
+function rockShape(detail: number): THREE.BufferGeometry {
+  const geometry = new THREE.IcosahedronGeometry(1, detail);
   const position = geometry.getAttribute('position');
   const normal = geometry.getAttribute('normal');
   const v = new THREE.Vector3();
@@ -139,10 +140,10 @@ function rockShape(): THREE.BufferGeometry {
   return geometry;
 }
 
-export function makeRocks(layout: Layout, colors: readonly string[], rnd: Rnd) {
+export function makeRocks(layout: Layout, colors: readonly string[], rnd: Rnd, detail = 3) {
   const rocks = rocksToDraw(layout);
   const mesh = new THREE.InstancedMesh(
-    rockShape(),
+    rockShape(detail),
     new THREE.MeshStandardMaterial({ roughness: 0.95 }),
     rocks.length,
   );
@@ -162,7 +163,7 @@ export function makeRocks(layout: Layout, colors: readonly string[], rnd: Rnd) {
 }
 
 function bladeShape(): THREE.BufferGeometry {
-  const geometry = new THREE.PlaneGeometry(0.16, 1, 1, 8).translate(0, 0.5, 0);
+  const geometry = new THREE.PlaneGeometry(0.16, 1, 1, 5).translate(0, 0.5, 0);
   const position = geometry.getAttribute('position');
   for (let i = 0; i < position.count; i++) {
     const y = position.getY(i);
@@ -196,9 +197,9 @@ function makeBlades(blades: Blade[], material: THREE.Material, groundAt: GroundA
 }
 
 /** まばらに生える、背の低い草 */
-function scatteredBlades(rnd: Rnd, shade: THREE.Color): Blade[] {
+function scatteredBlades(clumps: number, rnd: Rnd, shade: THREE.Color): Blade[] {
   const blades: Blade[] = [];
-  for (let clump = 0; clump < 40; clump++) {
+  for (let clump = 0; clump < clumps; clump++) {
     const angle = rnd() * Math.PI * 2;
     const far = 4 + rnd() * 20;
     for (let i = 0; i < 9; i++) {
@@ -229,21 +230,36 @@ function hidingBlades(hides: Hide[], rnd: Rnd, shade: THREE.Color): Blade[] {
   );
 }
 
+interface WeedLook {
+  /** 葉の色に混ぜる色 */
+  shade: string;
+  /** まばらな草の株の数 */
+  clumps?: number;
+  /** 葉先が流れ（-x の方）へなびく長さ */
+  lean?: number;
+}
+
 /** 水草。hides を渡すと、その場所に隠れられる茂みを生やす */
-export function makeWeeds(hides: Hide[], groundAt: GroundAt, shadeColor: string, rnd: Rnd) {
+export function makeWeeds(hides: Hide[], groundAt: GroundAt, look: WeedLook, rnd: Rnd) {
   const sway = { value: 0 };
+  const lean = (look.lean ?? 0).toFixed(2);
   const material = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.8 });
-  material.customProgramCacheKey = () => 'weed';
+  material.customProgramCacheKey = () => `weed-${lean}`;
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uSway = sway;
     shader.vertexShader = `uniform float uSway;\n${shader.vertexShader.replace(
       '#include <begin_vertex>',
       `vec3 transformed=position;
-transformed.x+=sin(uSway+position.y*2.5+instanceMatrix[3].x)*.13*position.y*position.y;`,
+transformed.x+=sin(uSway+position.y*2.5+instanceMatrix[3].x)*.13*position.y*position.y;
+vec3 across=instanceMatrix[0].xyz,deep=instanceMatrix[2].xyz;
+transformed.x-=${lean}*position.y*position.y*across.x/dot(across,across);
+transformed.z-=${lean}*position.y*position.y*deep.x/dot(deep,deep);`,
     )}`;
   };
-  const shade = new THREE.Color(shadeColor);
-  const meshes = [makeBlades(scatteredBlades(rnd, shade), material, groundAt, rnd)];
+  const shade = new THREE.Color(look.shade);
+  const meshes = [
+    makeBlades(scatteredBlades(look.clumps ?? 40, rnd, shade), material, groundAt, rnd),
+  ];
   if (hides.length > 0) {
     const cover = makeBlades(hidingBlades(hides, rnd, shade), material, groundAt, rnd);
     cover.castShadow = true;
@@ -257,9 +273,19 @@ transformed.x+=sin(uSway+position.y*2.5+instanceMatrix[3].x)*.13*position.y*posi
   };
 }
 
+interface MoteLook {
+  color?: string;
+  size?: number;
+  opacity?: number;
+  count?: number;
+  /** 流れ（-x の方）へ 1 秒に進む長さ */
+  drift?: number;
+}
+
 /** 水の中のちり。自分のまわりの箱の中だけに置き、出た分は反対側から戻す */
-export function makeMotes(rnd: Rnd) {
-  const count = 140;
+export function makeMotes(rnd: Rnd, look: MoteLook = {}) {
+  const { color = '#eaf5cf', size = 0.032, opacity = 0.7, count = 140, drift = 0 } = look;
+  let last = 0;
   const box = 20;
   const points = Float32Array.from(
     { length: count * 3 },
@@ -269,16 +295,18 @@ export function makeMotes(rnd: Rnd) {
   const geometry = new THREE.BufferGeometry().setAttribute('position', position);
   const mesh = new THREE.Points(
     geometry,
-    new THREE.PointsMaterial({ color: '#eaf5cf', size: 0.032, transparent: true, opacity: 0.7 }),
+    new THREE.PointsMaterial({ color, size, transparent: true, opacity }),
   );
   mesh.frustumCulled = false;
   const around = (value: number, center: number) =>
     center + THREE.MathUtils.euclideanModulo(value - center + box / 2, box) - box / 2;
   return {
     mesh,
-    update(center: { x: number; z: number }) {
+    update(time: number, center: { x: number; z: number }) {
+      const moved = drift * (time - last);
+      last = time;
       for (let i = 0; i < count; i++) {
-        position.setX(i, around(position.getX(i), center.x));
+        position.setX(i, around(position.getX(i) - moved, center.x));
         position.setZ(i, around(position.getZ(i), center.z));
       }
       position.needsUpdate = true;
