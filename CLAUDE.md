@@ -11,7 +11,8 @@
 - 向き: h=0 が +x、右へ曲がると h が減る。上が +y。魚の模型は鼻先が +x
 - `three` の版は固定する。上げるときは、`public/three-LICENSE.txt` も新しい版のものに替える
 - `src/mml-fm-audio/` は直さない。本体のリポジトリで直して、コピーし直す
-- 場面を離れるときは、形と絵を `disposeTree` で片付ける。使い回す物は `markShared` で印を付ける
+- 場面を離れるときは、形と絵を `disposeTree` で片付ける。使い回す物は `markShared` で印を付ける。材質の `dispose` は呼ばない（シェーダーも捨てられ、次の場面で作り直して画面が止まる）
+- 場面で使う物は、途中から出る物も、始めに作って `visible` で隠しておく。後から作ると、前もっての用意（`src/prepare.ts`・`src/view/warmer.ts`）から漏れて、出た瞬間に止まる。後から変わる背景の絵は `createWarmer` の `later` に渡す
 
 ## 見た目と素材の決まり
 
@@ -26,7 +27,7 @@
 
 - 規則や設定を変えたら `npm run bot`。全部の組で必ず着くことと、場面 2 で「逃げる」のやり直しが「無視」より少ないことを見て、`docs/balance.md` に足す
 - 見た目や画面の動きを変えたら `npm run build` のあと `node tools/shot.mjs`。撮った絵も目で見る
-- 景色・模型・場面の切り替えを変えたら、台本 `memory` `memoryTuna` `lost` も通す
+- 景色・模型・場面の切り替えを変えたら、台本 `memory` `memoryTuna` `lost` `prepare` `prepareCut` も通す
 - 曲に使える音色は、同梱の 16 種だけ（`src/mml-fm-audio/voices/ymf825/gm.json`）。無い番号を書くと無音になる（`npm test` が見つける）
 - 曲や効果音を変えたら `npm run songs` で音割れがないかを見て、依頼者に聴いてもらう
 - DOM が要るテストは、ファイルの先頭で jsdom を指定する（既定は node）
