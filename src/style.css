@@ -326,10 +326,15 @@ canvas {
   width: 76px;
   fill: #ffd84a;
 }
+.finale {
+  align-items: flex-end;
+  padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 0 0;
+}
 .flash {
   position: fixed;
   inset: 0;
   background: #fffbe6;
+  opacity: 0;
   pointer-events: none;
 }
 .hud.quiet > :not(.top, .hit) {

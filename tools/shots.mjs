@@ -90,7 +90,10 @@ async function playThrough(page, shoot, complain) {
   await advance(page, 1.6);
   await passGate(page);
   await expectScreen('finale');
-  await advance(page, 1.1);
+  await advance(page, 2);
+  await expectScreen('finale');
+  await checkButton(page, complain, 'finale');
+  await press();
   await expectScreen('end');
   await see('end', 1);
   await press();
@@ -182,6 +185,32 @@ export const SCRIPTS = {
       if ((await screenOf(page)) !== 'select') complain('選ぶ画面へ戻らない');
     },
   },
+  falls: {
+    // 滝のぼり。終わりまで飛ばさずに見て、終わりの画面でも竜が動くか
+    async play(page, shoot, complain) {
+      await jump(page, 'finale');
+      let now = 0;
+      for (const at of [0.9, 4, 7.4, 9, 10.5, 12, 15]) {
+        await advance(page, at - now);
+        now = at;
+        await shoot(String(at));
+      }
+      if ((await screenOf(page)) !== 'end') complain('終わりの画面にならない');
+      await advance(page, 60);
+      await shoot('75');
+    },
+  },
+  fallsWide: {
+    width: 760,
+    height: 390,
+    async play(page, shoot) {
+      await jump(page, 'finale');
+      await advance(page, 4);
+      await shoot('4');
+      await advance(page, 6.5);
+      await shoot('10.5');
+    },
+  },
   log: {
     async play(page, shoot) {
       await jump(page, 'play', 1);
@@ -216,6 +245,8 @@ export const SCRIPTS = {
           await jump(page, 'play', no);
           await advance(page, 0.1);
         }
+        await jump(page, 'finale');
+        await advance(page, 9);
         await jump(page, 'select');
         await advance(page, 0.1);
         return page.evaluate(() => {

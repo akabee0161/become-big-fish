@@ -125,7 +125,8 @@ export function makeFloor(
   return { mesh, update: (time: number) => glow.offset.set(time * x, time * y) };
 }
 
-function rockShape(detail: number): THREE.BufferGeometry {
+/** でこぼこした岩の形 */
+export function makeRockShape(detail: number): THREE.BufferGeometry {
   const geometry = new THREE.IcosahedronGeometry(1, detail);
   const position = geometry.getAttribute('position');
   const normal = geometry.getAttribute('normal');
@@ -143,7 +144,7 @@ function rockShape(detail: number): THREE.BufferGeometry {
 export function makeRocks(layout: Layout, colors: readonly string[], rnd: Rnd, detail = 3) {
   const rocks = rocksToDraw(layout);
   const mesh = new THREE.InstancedMesh(
-    rockShape(detail),
+    makeRockShape(detail),
     new THREE.MeshStandardMaterial({ roughness: 0.95 }),
     rocks.length,
   );

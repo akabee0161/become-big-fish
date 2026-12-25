@@ -1,5 +1,6 @@
 import type * as THREE from 'three';
 import { stepSeconds } from './clock';
+import { type Finale, createKoiFalls } from './finales/koi-falls';
 import { type Flow, type FlowEvent, START, advance } from './flow';
 import { createInput } from './input';
 import { makeLayout } from './places/layout';
@@ -11,12 +12,14 @@ import {
   scareAt,
   settleFoe,
 } from './rules/intro';
+import { seeded } from './rules/rnd';
 import { newScene, tick } from './rules/scene';
 import type { SceneState, Want } from './rules/types';
 import { loadBest, saveBest } from './save';
 import { KOI } from './stages/koi';
 import './style.css';
 import { createEnd } from './ui/end';
+import { type FinalePanel, createFinalePanel } from './ui/finale';
 import { type Hud, createHud } from './ui/hud';
 import { createPause } from './ui/pause';
 import { createRetry } from './ui/retry';
@@ -28,8 +31,8 @@ import { type SceneView, createSceneView } from './view/scene-view';
 
 /** 指の絵を見せる長さ */
 const FINGER_SECONDS = 8;
-/** 滝のぼりができるまでの、白く光るだけの場面の長さ */
-const FLASH_SECONDS = 1;
+/** がけの岩や木の並びを決める種 */
+const FALLS_SEED = 10;
 
 /** 遊んでいる場面 1 つ分 */
 interface Playing {
@@ -54,6 +57,10 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
   let flow = START;
   let lobby: LobbyView | undefined;
   let playing: Playing | undefined;
+  /** 滝のぼり。終わりの画面の後ろでも動き続ける */
+  let finale: Finale | undefined;
+  let finalePanel: FinalePanel | undefined;
+  const view = () => finale ?? playing?.view ?? lobby;
   /** 今の画面に入ってからの秒数 */
   let onScreen = 0;
   let panel: HTMLElement | undefined;
@@ -112,8 +119,24 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
     if (canSkip(playing.state.config.kind === 'hide' ? 'hide' : 'hunt', onScreen)) tap();
   }
 
+  function openFinale(): Finale {
+    const next = createKoiFalls(renderer, seeded(FALLS_SEED));
+    closeScene();
+    lobby?.dispose();
+    lobby = undefined;
+    finale = next;
+    return next;
+  }
+
+  function closeFinale(): void {
+    finale?.dispose();
+    finale = undefined;
+    finalePanel = undefined;
+  }
+
   function openLobby(mode: 'title' | 'select'): void {
     closeScene();
+    closeFinale();
     lobby ??= createLobbyView(renderer);
     lobby.setMode(mode);
   }
@@ -146,12 +169,11 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
         playing?.hud.root.classList.add('quiet');
         showPanel(createRetry(tap));
         break;
-      case 'finale': {
-        const flash = document.createElement('div');
-        flash.className = 'flash';
-        showPanel(flash);
+      case 'finale':
+        openFinale();
+        finalePanel = createFinalePanel(() => dispatch({ type: 'finaleEnd' }));
+        showPanel(finalePanel.root);
         break;
-      }
       case 'end':
         enterEnd();
         break;
@@ -173,7 +195,8 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
   }
 
   function enterEnd(): void {
-    openLobby('select');
+    finalePanel = undefined;
+    (finale ?? openFinale()).skip();
     const old = loadBest(storage).koi;
     saveBest(storage, 'koi', flow.seconds);
     showPanel(createEnd(flow.seconds, old === undefined || flow.seconds < old, tap));
@@ -207,14 +230,19 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
   function step(dt: number, want: Want | null): void {
     onScreen += dt;
     lobby?.update(dt);
-    if (flow.screen === 'finale' && onScreen >= FLASH_SECONDS) dispatch({ type: 'finaleEnd' });
+    if (finale) {
+      const { flash, ended } = finale.update(dt);
+      finalePanel?.setFlash(flash);
+      if (ended) dispatch({ type: 'finaleEnd' });
+      return;
+    }
     if (!playing || flow.screen === 'pause') return;
     if (flow.screen === 'play') stepPlay(playing, dt, want);
     else if (flow.screen === 'intro') stepIntro(playing, dt);
     else playing.view.update(playing.state, [], dt);
   }
 
-  const render = () => (playing?.view ?? lobby)?.render();
+  const render = () => view()?.render();
 
   let lastMs = performance.now();
   const frame = (nowMs: number) => {
@@ -232,7 +260,7 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
     renderer.setAnimationLoop(null);
   };
   document.addEventListener('visibilitychange', () => (document.hidden ? pause() : run()));
-  window.addEventListener('resize', () => (playing?.view ?? lobby)?.resize());
+  window.addEventListener('resize', () => view()?.resize());
   canvas.addEventListener('pointerdown', () => {
     skipIntro();
   });
