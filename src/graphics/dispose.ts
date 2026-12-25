@@ -8,24 +8,25 @@ export function markShared<T extends THREE.Texture>(texture: T): T {
   return texture;
 }
 
-function disposeMaterial(material: THREE.Material): void {
+function disposePictures(material: THREE.Material): void {
   for (const key of TEXTURE_KEYS) {
     const texture = (material as THREE.MeshStandardMaterial)[key];
     if (texture && !texture.userData.shared) texture.dispose();
   }
-  material.dispose();
 }
 
-/** root から下の、形・材質・絵・影の画像をすべて片付ける */
+/**
+ * root から下の、形・絵・影の画像をすべて片付ける。
+ * 材質は片付けない。片付けると Three.js がシェーダーも捨て、次の場面で同じ物を作り直して画面が止まる
+ */
 export function disposeTree(root: THREE.Object3D): void {
   root.traverse((object) => {
     if (object instanceof THREE.InstancedMesh || object instanceof THREE.DirectionalLight) {
       object.dispose();
     }
-    const { geometry, material, customDepthMaterial } = object as Partial<THREE.Mesh>;
+    const { geometry, material } = object as Partial<THREE.Mesh>;
     geometry?.dispose();
-    customDepthMaterial?.dispose();
-    for (const one of material ? [material].flat() : []) disposeMaterial(one);
+    for (const one of material ? [material].flat() : []) disposePictures(one);
   });
   root.removeFromParent();
 }

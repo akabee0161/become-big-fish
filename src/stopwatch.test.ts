@@ -79,4 +79,23 @@ describe('止まった時間の記録', () => {
     log.frame(9500, parts(0));
     expect(log.rows()).toEqual([{ label: 'コイ 1', ms: 50, parts: parts(10) }]);
   });
+
+  it('前もって用意したコマは切り替わりと分け、全部の中でいちばん長い 1 つを最後に出す', () => {
+    const log = createStallLog();
+    log.frame(0, parts(0));
+    log.enter('コイ 1', 0);
+    log.frame(50, parts(10));
+    log.prepared('コイ 1');
+    log.frame(350, parts(200)); // 用意で止まった
+    log.frame(390, parts(0));
+    log.prepared('コイ 2');
+    log.frame(490, parts(5));
+    log.enter('コイ 3', 500);
+    log.frame(560, parts(1));
+    expect(log.rows().map(({ label, ms }) => [label, ms])).toEqual([
+      ['コイ 1', 50],
+      ['コイ 3', 70],
+      ['用意（コイ 1）', 300],
+    ]);
+  });
 });

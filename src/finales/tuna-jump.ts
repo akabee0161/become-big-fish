@@ -4,8 +4,8 @@ import { softDot } from '../graphics/soft-dot';
 import { makeFish } from '../models';
 import { makeSurface } from '../places/common';
 import type { Rnd } from '../rules/types';
-import { stopwatch } from '../stopwatch';
 import { fitToWindow } from '../view/renderer';
+import { createWarmer } from '../view/warmer';
 import type { Finale } from './finale';
 import { makePuffs } from './puffs';
 import {
@@ -189,6 +189,7 @@ function makeWorld(scene: THREE.Scene, dot: THREE.Texture, rnd: Rnd) {
         glints.update(t);
       }
     },
+    sky,
     dispose: () => sky.dispose(),
   };
 }
@@ -232,6 +233,7 @@ export function createTunaJump(renderer: THREE.WebGLRenderer, rnd: Rnd): Finale 
   }
 
   const finale: Finale = {
+    ...createWarmer(renderer, scene, camera, world.sky),
     cues: [
       { at: OUT, effect: 'splash' },
       { at: FLASH, effect: 'dragon' },
@@ -258,9 +260,5 @@ export function createTunaJump(renderer: THREE.WebGLRenderer, rnd: Rnd): Finale 
   };
   finale.resize();
   finale.update(0);
-  // 飛び出す瞬間と、金色に変わる瞬間に止まらないよう、シェーダーを先に作る
-  if (!renderer.getContext().isContextLost()) {
-    stopwatch.time('shader', () => renderer.compile(scene, camera));
-  }
   return finale;
 }

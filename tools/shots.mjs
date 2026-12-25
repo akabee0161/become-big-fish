@@ -153,6 +153,110 @@ const checkMemory = (stage) => async (page, _shoot, complain) => {
   if (second !== last) complain('増え続けている');
 };
 
+const programs = (page) => page.evaluate(() => window.game.info.programs.length);
+
+/** 用意を steps 回進める。省くと最後まで。いちばん長くかかった 1 回のミリ秒を返す */
+const prepare = (page, steps = 2000) =>
+  page.evaluate(async (count) => {
+    let longest = 0;
+    for (let i = 0; i < count; i++) {
+      const start = performance.now();
+      const isLeft = window.game.prepare();
+      longest = Math.max(longest, performance.now() - start);
+      if (!isLeft) return Math.round(longest);
+      await new Promise((done) => setTimeout(done, 5));
+    }
+    if (count === 2000) throw new Error('用意が終わらない');
+    return Math.round(longest);
+  }, steps);
+
+/** 描画を取り上げる（lose）か、返す（restore） */
+const changeContext = (page, method) =>
+  page.evaluate(
+    (name) =>
+      new Promise((done) => {
+        const type = name === 'lose' ? 'webglcontextlost' : 'webglcontextrestored';
+        document.querySelector('canvas').addEventListener(type, () => done(), { once: true });
+        window.game.lose ??= window.game.gl.getExtension('WEBGL_lose_context');
+        window.game.lose[`${name}Context`]();
+      }),
+    method,
+  );
+
+/** 用意が済んだ画面へ移ってから最後まで、新しいシェーダーが 1 つも作られないか */
+const checkPrepared = async (page, complain, stage) => {
+  await jump(page, 'select');
+  await advance(page, 0.1);
+  for (const [screen, scene, seconds] of [
+    ['play', 0, 1],
+    ['intro', 1, 5],
+    ['intro', 2, 5],
+    ['finale', 0, 14],
+  ]) {
+    const longest = await prepare(page);
+    const before = await programs(page);
+    await jump(page, screen, scene, 0, stage);
+    for (let i = 0; i < seconds; i++) await advance(page, 1);
+    const more = (await programs(page)) - before;
+    const label = `${stage} ${screen} ${scene + 1}`;
+    console.log(
+      `prepare ${label}: 用意の 1 回は最長 ${longest}ms、移ってから作ったシェーダー ${more}`,
+    );
+    if (more > 0) complain(`${label}: 用意したのにシェーダーを作る`);
+  }
+};
+
+/** 用意の途中で割り込んでも、次の画面が正しく描けて、作りかけの物が残らないか */
+const interruptPrepare = async (page, shoot, complain) => {
+  const home = async () => {
+    await jump(page, 'select');
+    await advance(page, 0.1);
+    return page.evaluate(() => window.game.info.memory.geometries);
+  };
+  // 絵の背景を敷く板は、滝を 1 回描くと残り続けるので、先に描いてから数える
+  await jump(page, 'finale');
+  await advance(page, 0.1);
+  const first = await home();
+  const expectScreen = async (name) => {
+    const now = await screenOf(page);
+    if (now !== name) complain(`${name} のはずが ${now}`);
+  };
+  const press = (selector) => page.evaluate((s) => document.querySelector(s).click(), selector);
+  for (const steps of [1, 2, 4, 9]) {
+    await home();
+    await prepare(page, steps);
+    await press('.select .fish:last-of-type');
+    await expectScreen('play');
+    await prepare(page, steps);
+    await press('.hud [aria-label="とめる"]');
+    await expectScreen('pause');
+    await prepare(page, 1);
+    await press('.panel .quiet-button');
+    await expectScreen('select');
+    await jump(page, 'play', 1, 0, 'tuna');
+    await prepare(page, steps);
+    await passGate(page);
+    await expectScreen('intro');
+    await prepare(page, steps);
+    await passGate(page);
+    await expectScreen('finale');
+  }
+  const last = await home();
+  if (first !== last) complain(`作りかけの形が残る: ${first} → ${last}`);
+  await jump(page, 'play', 0, 0, 'tuna');
+  await prepare(page, 5);
+  await changeContext(page, 'lose');
+  await changeContext(page, 'restore');
+  await page.evaluate(() => window.game.pause());
+  await page.evaluate(() => window.game.gl.getError());
+  await prepare(page);
+  await jump(page, 'play', 1, 0, 'tuna');
+  await advance(page, 1);
+  await shoot('restored');
+  const error = await page.evaluate(() => window.game.gl.getError());
+  if (error) complain(`WebGL のエラー ${error}`);
+};
+
 export const SCRIPTS = {
   flow: { play: onBothStages(playThrough) },
   wide: { width: 760, height: 390, play: onBothStages(playThrough) },
@@ -462,6 +566,12 @@ export const SCRIPTS = {
   // 数えるだけなので、早く終わるように小さい画面で行う
   memory: { width: 200, height: 390, play: checkMemory('koi') },
   memoryTuna: { width: 200, height: 390, play: checkMemory('tuna') },
+  prepare: {
+    width: 200,
+    height: 390,
+    play: onBothStages((page, _shoot, complain, stage) => checkPrepared(page, complain, stage)),
+  },
+  prepareCut: { width: 200, height: 390, play: interruptPrepare },
   stalls: {
     // 全部の切り替わりで止まった時間を測り、終わりの画面に 1 枚で収まるか。GPU がなくても測れるように小さい画面で遊ぶ
     live: true,
@@ -473,7 +583,10 @@ export const SCRIPTS = {
           timeout: 20_000,
         });
       /** 止まった時間として数える 1 秒が過ぎるまで待つ */
-      const settle = () => page.waitForTimeout(1300);
+      const settle = async () => {
+        await page.waitForTimeout(1300);
+        await prepare(page); // 人が遊ぶ長さの間に進む用意を、ここで済ませる
+      };
       const press = (i = 0) =>
         page.evaluate((no) => document.querySelectorAll('.panel button')[no].click(), i);
       /** 門の前に置き、次のコマで本当の切り替わりを起こす */
@@ -517,7 +630,7 @@ export const SCRIPTS = {
       }
       const rows = await page.evaluate(() => window.game.stalls());
       console.log(rows.map((row) => row.join(' ')).join('\n'));
-      if (rows.length !== 16) complain(`切り替わりが 16 でなく ${rows.length}`);
+      if (rows.length !== 17) complain(`切り替わり 16 と用意 1 の 17 行でなく ${rows.length}`);
       await page.setViewportSize({ width: 390, height: 760 });
       await page.waitForTimeout(2500);
       const box = await page.locator('.fps').boundingBox();
@@ -533,25 +646,12 @@ export const SCRIPTS = {
       // 前のステージで途切れたとき、消えた物を片付けようとした分のエラーは読み捨てる
       await page.evaluate(() => window.game.gl.getError());
       await advance(page, 1);
-      await page.evaluate(() => {
-        window.game.lose = window.game.gl.getExtension('WEBGL_lose_context');
-      });
       const time = () => page.evaluate(() => window.game.state().time);
-      const change = (method, event) =>
-        page.evaluate(
-          ([name, type]) =>
-            new Promise((done) => {
-              const canvas = document.querySelector('canvas');
-              canvas.addEventListener(type, () => done(), { once: true });
-              window.game.lose[name]();
-            }),
-          [method, event],
-        );
-      await change('loseContext', 'webglcontextlost');
+      await changeContext(page, 'lose');
       const before = await time();
       await page.waitForTimeout(500);
       if ((await time()) !== before) complain('描けない間に進む');
-      await change('restoreContext', 'webglcontextrestored');
+      await changeContext(page, 'restore');
       await page.waitForFunction((t) => window.game.state().time > t, before, { timeout: 15_000 });
       if ((await time()) > before + 1) complain('描けない間の分を、まとめて進める');
       await page.evaluate(() => window.game.pause());

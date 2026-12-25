@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { disposeTree } from '../graphics/dispose';
 import { type FishModel, makeFish } from '../models';
 import { makePlace } from '../places';
+import type { Warmable } from '../prepare';
 import { type Actor, RESCUE_SECONDS, rescueAt, scareAt } from '../rules/intro';
 import { sizeOf } from '../rules/scene';
 import type { Fish, FishId, GameEvent, Hide, Rnd, SceneState, StageConfig } from '../rules/types';
@@ -13,8 +14,9 @@ import { makeGate } from './gate';
 import { makeLightPath, makeOrbs, makePointer } from './guides';
 import { fitToWindow } from './renderer';
 import { makeShoals } from './shoals';
+import { createWarmer } from './warmer';
 
-export interface SceneView {
+export interface SceneView extends Warmable {
   camera: THREE.PerspectiveCamera;
   /** 光が門に着いた数 */
   readonly lit: number;
@@ -100,13 +102,18 @@ export function createSceneView(
   scene.add(gate.root, orbs.mesh, path.mesh, pointer.mesh, stars.root);
   for (const root of foes.roots) scene.add(root);
   if (shoals) scene.add(shoals.mesh);
+  /** 助ける芝居で追われる小さな仲間 */
+  const prey = config.kind === 'hide' ? makeFish(stage.fish.me) : undefined;
+  if (prey) {
+    prey.root.scale.setScalar(PREY_SIZE);
+    scene.add(prey.root);
+  }
 
   let time = 0;
   let beat = 0;
   let size = sizeOf(first);
   let launched = 0;
   let lit = 0;
-  let prey: FishModel | undefined;
   /** 目を回してからの秒数 */
   let faint = 0;
 
@@ -175,12 +182,14 @@ export function createSceneView(
     if (state.over === 'lose') drawFaint(state, dt);
   }
 
-  function drawRescue(state: SceneState, hide: Hide, at: number, dt: number): void {
-    if (!prey) {
-      prey = makeFish(stage.fish.me);
-      prey.root.scale.setScalar(PREY_SIZE);
-      scene.add(prey.root);
-    }
+  function drawRescue(
+    state: SceneState,
+    prey: FishModel,
+    hide: Hide,
+    at: number,
+    dt: number,
+  ): void {
+    prey.root.visible = true;
     const { prey: small, hunter, mark } = rescueAt(at, hide);
     const preyFish = swimmer(small, 1.5);
     const hunterFish = swimmer(hunter, 1.8);
@@ -204,6 +213,7 @@ export function createSceneView(
   }
 
   const view: SceneView = {
+    ...createWarmer(renderer, scene, follow.camera),
     camera: follow.camera,
     get lit() {
       return lit;
@@ -224,7 +234,7 @@ export function createSceneView(
       path.mesh.visible = false;
       pointer.mesh.visible = false;
       const [hide] = state.hides;
-      if (config.kind === 'hide' && hide) drawRescue(state, hide, at, dt);
+      if (prey && hide) drawRescue(state, prey, hide, at, dt);
       else drawScare(state, at, dt);
     },
     render: () => renderer.render(scene, follow.camera),

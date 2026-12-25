@@ -8,6 +8,7 @@ import { makeRockShape } from '../places/common';
 import type { Rnd } from '../rules/types';
 import { stopwatch } from '../stopwatch';
 import { fitToWindow } from '../view/renderer';
+import { createWarmer } from '../view/warmer';
 import type { Finale } from './finale';
 import { makePuffs } from './puffs';
 
@@ -299,6 +300,7 @@ export function createKoiFalls(renderer: THREE.WebGLRenderer, rnd: Rnd): Finale 
   }
 
   const finale: Finale = {
+    ...createWarmer(renderer, scene, camera),
     cues: [{ at: FLASH, effect: 'dragon' }],
     update(dt) {
       time += dt;
@@ -331,9 +333,5 @@ export function createKoiFalls(renderer: THREE.WebGLRenderer, rnd: Rnd): Finale 
   };
   finale.resize();
   finale.update(0);
-  // 竜に変わる瞬間に止まらないよう、シェーダーを先に作る
-  if (!renderer.getContext().isContextLost()) {
-    stopwatch.time('shader', () => renderer.compile(scene, camera));
-  }
   return finale;
 }

@@ -9,6 +9,7 @@ import { type Flow, type FlowEvent, START, type Screen, advance } from './flow';
 import { createFpsLog } from './fps';
 import { createInput } from './input';
 import { makeLayout } from './places/layout';
+import { type Warmable, createPreparer } from './prepare';
 import {
   RESCUE_SECONDS,
   SCARE_SECONDS,
@@ -42,6 +43,9 @@ import { type SceneView, createSceneView } from './view/scene-view';
 const FINGER_SECONDS = 8;
 /** 最後の場面の、岩や雲の並びを決める種 */
 const FINALE_SEED = 10;
+/** 次の画面の用意は、画面に入って落ち着いてから、このコマ数に 1 回だけ進める */
+const PREPARE_AFTER = 1;
+const PREPARE_EVERY = 3;
 const FINALES = { falls: createKoiFalls, jump: createTunaJump } as const;
 
 /** 出来事ごとの効果音。eatfoe はステージの表で決まる */
@@ -84,6 +88,12 @@ interface Playing {
   state: SceneState;
   view: SceneView;
   hud: Hud;
+}
+
+/** 前もって用意できる、まだ始めていない場面 */
+interface ReadyScene extends Warmable {
+  state: SceneState;
+  view: SceneView;
 }
 
 /** 確認用の表示と操作を出すか。?debug か #debug で開く */
@@ -149,22 +159,61 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
     playing = undefined;
   }
 
-  /**
-   * 場面を始めから作る。やり直しでは、石や隠れ場所の位置を変えない。
-   * 新しい方を 1 回描いてから古い方を片付け、同じシェーダーを使い回す
-   */
-  function openScene(layout?: SceneState['layout']): Playing {
-    const config = stage().scenes[flow.scene];
-    const state = newScene(config, layout ?? makeLayout(config.place, rnd), rnd);
-    const next = {
-      state,
-      view: stopwatch.time('shape', () => createSceneView(renderer, stage(), state, rnd)),
-      hud: createHud(state, () => dispatch({ type: 'pause' }), soundButton),
-    };
-    stopwatch.time('shader', next.view.render);
-    closeScene();
+  function closeLobby(): void {
     lobby?.dispose();
     lobby = undefined;
+  }
+
+  function makeScene(id: StageId, no: Flow['scene'], layout?: SceneState['layout']): ReadyScene {
+    const config = STAGES[id].scenes[no];
+    const state = newScene(config, layout ?? makeLayout(config.place, rnd), rnd);
+    const view = stopwatch.time('shape', () => createSceneView(renderer, STAGES[id], state, rnd));
+    return { state, view, warm: view.warm, touch: view.touch };
+  }
+
+  const makeFinale = (id: StageId) =>
+    stopwatch.time('shape', () => FINALES[STAGES[id].finale](renderer, seeded(FINALE_SEED)));
+
+  const scenes = createPreparer<ReadyScene>(({ view }) => view.dispose());
+  const finales = createPreparer<Finale>((ready) => ready.dispose());
+  /** 題と選ぶ画面は使っている最中なので、片付けない。後から出るマグロのシェーダーだけを用意する */
+  const lobbies = createPreparer<LobbyView>(() => {});
+  const preparers = [lobbies, scenes, finales];
+
+  /** 今の画面の間に用意しておく物を頼む。要らなくなった物は片付く */
+  function prepareNext(): void {
+    const { scene, stage: id } = flow;
+    const now = lobby;
+    lobbies.want(now ? [{ key: 'lobby', make: () => now }] : []);
+    const sceneJob = (of: StageId, no: Flow['scene']) => ({
+      key: `${of} ${no}`,
+      make: () => makeScene(of, no),
+    });
+    if (now) scenes.want([sceneJob('koi', 0), sceneJob('tuna', 0)]);
+    else if (playing && scene !== 2) scenes.want([sceneJob(id, scene === 0 ? 1 : 2)]);
+    else scenes.want([]);
+    const isLast = playing && scene === 2;
+    finales.want(isLast ? [{ key: id, make: () => makeFinale(id) }] : []);
+  }
+  const stepPrepare = () => preparers.some((preparer) => preparer.step());
+  let isPreparing = false;
+  function prepareInFrame(): void {
+    const wasPreparing = isPreparing;
+    isPreparing = stopwatch.time('shader', stepPrepare);
+    if (isPreparing || wasPreparing) stalls.prepared(labelOf(flow));
+  }
+
+  /** 場面を始める。用意した物があれば使う。やり直しでは、石や隠れ場所の位置を変えない */
+  function openScene(layout?: SceneState['layout']): Playing {
+    const { stage: id, scene: no } = flow;
+    const ready = layout ? undefined : scenes.take(`${id} ${no}`);
+    const { state, view } = ready ?? makeScene(id, no, layout);
+    view.resize();
+    const hud = createHud(state, () => dispatch({ type: 'pause' }), soundButton);
+    const next = { state, view, hud };
+    isFresh = true;
+    closeScene();
+    closeLobby();
     playing = next;
     app.append(next.hud.root);
     return next;
@@ -183,12 +232,13 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
   }
 
   function openFinale(): Finale {
-    const make = FINALES[stage().finale];
-    const next = stopwatch.time('shape', () => make(renderer, seeded(FINALE_SEED)));
+    const next = finales.take(flow.stage) ?? makeFinale(flow.stage);
+    next.resize();
+    // 途中で姿が変わる瞬間に止まらないよう、後から出る物のシェーダーも先に作る
+    stopwatch.time('shader', next.compile);
     isFresh = true;
     closeScene();
-    lobby?.dispose();
-    lobby = undefined;
+    closeLobby();
     finale = next;
     return next;
   }
@@ -252,6 +302,7 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
     }
     const song = songFor(flow);
     if (song) sound.song(song);
+    prepareNext();
   }
 
   function enterPlay(before: Flow): void {
@@ -335,6 +386,7 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
   }
 
   let lastMs = performance.now();
+  let frames = 0;
   /** 端末に 3D の描画を取り上げられている間は、遊びも止める */
   let lost = false;
   const fps = createFpsLog();
@@ -346,6 +398,8 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
     const dt = stepSeconds(nowMs, lastMs);
     lastMs = nowMs;
     step(dt, input.read());
+    // 試しに描いた絵は、すぐ後の本番の絵で上書きされる
+    if (onScreen > PREPARE_AFTER && ++frames % PREPARE_EVERY === 0) prepareInFrame();
     render();
     if (!debug) return;
     const label = labelOf(flow);
@@ -379,6 +433,9 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
     },
     () => {
       lost = false;
+      // シェーダーも消えたので、用意をやり直す
+      for (const preparer of preparers) preparer.want([]);
+      prepareNext();
       follow();
     },
   );
@@ -427,6 +484,7 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
       showFish: (id: FishId, turn = 1.57, tilt = 0.16, beat = 0.6) =>
         drawFishAlone(renderer, id, turn, tilt, beat),
       pause,
+      prepare: stepPrepare,
       state: () => playing?.state,
       flow: () => flow,
       get info() {

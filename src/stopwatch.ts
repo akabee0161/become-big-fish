@@ -54,30 +54,44 @@ export function createStallLog() {
   const rows = new Map<string, Stall>();
   let last: number | undefined;
   let open: { label: string; until: number } | undefined;
+  /** 今のコマで用意を進めた画面 */
+  let busy: string | undefined;
+  let longest: Stall | undefined;
   return {
     /** 画面が変わった。at はその時刻（ミリ秒） */
     enter(label: string, at: number): void {
       last ??= at;
       open = { label, until: at + AFTER_MS };
     },
+    /** 今のコマで、次の画面の用意を進めた。次のコマまでの間は、切り替わりと分けて数える */
+    prepared(label: string): void {
+      busy = label;
+    },
     /** コマの始まり。parts は、前のコマの始まりから今までに作った時間 */
     frame(at: number, parts: Parts): void {
       const start = last ?? at;
       last = at;
+      const ms = at - start;
+      if (busy !== undefined) {
+        if (ms > (longest?.ms ?? 0)) longest = { label: `用意（${busy}）`, ms, parts };
+        busy = undefined;
+        return;
+      }
       if (!open) return;
       const { label, until } = open;
       if (start >= until) {
         open = undefined;
         return;
       }
-      const ms = at - start;
       if (ms > (rows.get(label)?.ms ?? 0)) rows.set(label, { label, ms, parts });
     },
     /** 描くのを止めた。次のコマまでの間は数えない */
     pause(): void {
       last = undefined;
       open = undefined;
+      busy = undefined;
     },
-    rows: () => [...rows.values()],
+    /** 画面ごとの記録。最後に、用意でいちばん長く止まった 1 回 */
+    rows: () => [...rows.values(), ...(longest ? [longest] : [])],
   };
 }
