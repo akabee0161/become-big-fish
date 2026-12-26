@@ -4,6 +4,7 @@
  */
 import { makeLayout } from '../src/places/layout';
 import { flatDistance } from '../src/rules/body';
+import { settleIntro } from '../src/rules/intro';
 import { seeded } from '../src/rules/rnd';
 import { newScene, tick } from '../src/rules/scene';
 import { clamp, wrap } from '../src/rules/swim';
@@ -84,6 +85,8 @@ function play(config: SceneConfig, pace: number, style: Style, rnd: Rnd): Result
   const layout = makeLayout(config.place, rnd);
   const result: Result = { arrived: false, seconds: 0, bites: 0, tries: 1 };
   let state = newScene(config, layout, rnd);
+  // 本番と同じく、初めは芝居の終わりから。やり直しでは芝居が無いので、置き直さない
+  settleIntro(state);
   let want: Want | null = null;
   let untilThink = 0;
   while (result.seconds < LIMIT_SECONDS) {
