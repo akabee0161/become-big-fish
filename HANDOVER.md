@@ -12,7 +12,7 @@
 - iPhone の Safari で本番を遊んで確かめる
 - サメの曲 2 つとメガロドンの声を、依頼者に聴いてもらう
 - サメを iPhone で最後まで遊んでもらい、終わりの画面の数字を `docs/stalls.md` と README に足す
-- 依頼者の合図で、`feat/shark-stage` を push して `develop` への PR を作る
+- `develop` への PR をマージし、プレビューで確かめてから `main` へ出す
 
 ## 決まったこと
 
