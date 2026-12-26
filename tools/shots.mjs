@@ -70,6 +70,9 @@ const loseNow = async (page) => {
   await advance(page, 0.2);
 };
 
+/** 選んだ魚の用意を待つ最長（3 秒）を過ぎるまで進め、済んでいなくても始めさせる */
+const waitPicked = (page) => advance(page, 3.1);
+
 /** ボタンが現れる動きなど、終わりのある動きを全部待つ */
 const waitForMotion = (page) =>
   page.evaluate(async () => {
@@ -109,6 +112,7 @@ async function playThrough(page, shoot, complain, stage) {
   await expectScreen('select');
   await see('select', 1.5);
   await page.locator('.select .fish').nth(STAGES.indexOf(stage)).click();
+  await waitPicked(page);
   await expectScreen('play');
   const picked = await page.evaluate(() => window.game.flow().stage);
   if (picked !== stage) complain(`${stage} を押したのに ${picked} が始まる`);
@@ -282,6 +286,7 @@ const interruptPrepare = async (page, shoot, complain) => {
     await home();
     await prepare(page, steps);
     await press('.select .fish');
+    await waitPicked(page);
     await expectScreen('play');
     await prepare(page, steps);
     await press('.hud [aria-label="とめる"]');
@@ -325,6 +330,7 @@ const interruptPrepare = async (page, shoot, complain) => {
   /** サメのボタンを押して、場面 1 が描けるか */
   const pickShark = async (label, isRestored = false) => {
     await press('.select .slot:last-of-type .fish');
+    await waitPicked(page);
     // 選ぶ画面を、途切れる前に作った物ごと片付けた分のエラーは読み捨てる
     const old = await readError();
     if (old && !isRestored) complain(`${label}: 片付けで WebGL のエラー ${old}`);
@@ -717,6 +723,61 @@ export const SCRIPTS = {
     play: onEveryStage((page, _shoot, complain, stage) => checkPrepared(page, complain, stage)),
   },
   prepareCut: { width: 200, height: 390, play: interruptPrepare },
+  cold: {
+    // 初めて開いた人が、用意の前に急いで押しても、ボタンはすぐ出て、押した印が付き、済んだら始まるか
+    live: true,
+    width: 130,
+    height: 253,
+    before: () => {
+      // ページを開いてから、見え方が変わった時刻と、コマの間隔のいちばん長い所を残す
+      window.seen = { longest: 0 };
+      let last;
+      const watch = (now) => {
+        const { seen } = window;
+        const note = (what, isNow) => {
+          if (isNow) seen[what] ??= Math.round(performance.now());
+        };
+        const canvas = document.querySelector('canvas');
+        note('button', document.querySelector('.title button'));
+        note('hidden', canvas?.classList.contains('waiting'));
+        note('picture', canvas && !canvas.classList.contains('waiting'));
+        note('chosen', document.querySelector('.select .chosen'));
+        note('play', document.querySelector('.hud'));
+        if (last !== undefined) seen.longest = Math.max(seen.longest, Math.round(now - last));
+        last = now;
+        requestAnimationFrame(watch);
+      };
+      requestAnimationFrame(watch);
+    },
+    async play(page, shoot, complain) {
+      const press = (selector) => page.evaluate((s) => document.querySelector(s).click(), selector);
+      await press('.title button');
+      await shoot('waiting');
+      await page.waitForFunction(() => window.seen.picture, null, { timeout: 30_000 });
+      await page.waitForTimeout(600); // 絵がゆっくり現れるのを待つ
+      await shoot('select');
+      await press('.select .slot:last-of-type .fish');
+      if ((await screenOf(page)) !== 'select') complain('用意の前なのに、待たずに始まる');
+      await press('.select .fish'); // 待っている間に別の魚を押しても、変わらない
+      const count = await page.locator('.select .chosen').count();
+      if (count !== 1) complain(`押した印が ${count} つ`);
+      await shoot('chosen');
+      await page.waitForFunction(() => window.game.flow().screen === 'play', null, {
+        timeout: 30_000,
+      });
+      const { stage } = await page.evaluate(() => window.game.flow());
+      if (stage !== 'shark') complain(`サメでなく ${stage} が始まる`);
+      await shoot('play');
+      const seen = await page.evaluate(() => window.seen);
+      console.log(`cold: ${JSON.stringify(seen)}`);
+      if (seen.hidden === undefined || seen.hidden >= seen.picture)
+        complain('題の絵を待たせていない');
+      if (seen.button >= seen.picture) complain('題のボタンが、絵より先に出ない');
+      const rows = await page.evaluate(() => window.game.stalls());
+      const [first] = rows.find(([label]) => label.startsWith('始めの絵')) ?? [];
+      if (first !== '始めの絵（選ぶ）が出るまで') complain(`始めに見えた画面が違う: ${first}`);
+    },
+  },
   stalls: {
     // 全部の切り替わりで止まった時間を測り、終わりの画面に 1 枚で収まるか。GPU がなくても測れるように小さい画面で遊ぶ
     live: true,
@@ -775,7 +836,8 @@ export const SCRIPTS = {
       }
       const rows = await page.evaluate(() => window.game.stalls());
       console.log(rows.map((row) => row.join(' ')).join('\n'));
-      if (rows.length !== 24) complain(`切り替わり 23 と用意 1 の 24 行でなく ${rows.length}`);
+      if (rows.length !== 25)
+        complain(`切り替わり 23・用意 1・始めの絵 1 の 25 行でなく ${rows.length}`);
       await page.setViewportSize({ width: 390, height: 760 });
       await page.waitForTimeout(2500);
       const box = await page.locator('.fps').boundingBox();
@@ -821,7 +883,7 @@ export const SCRIPTS = {
       await page.locator('.retry .quiet-button').click();
       await advance(page, 1);
       await page.locator('.select .fish').nth(STAGES.indexOf('tuna')).click();
-      await advance(page, 0.5);
+      await waitPicked(page);
       const { stage, seconds } = await page.evaluate(() => window.game.flow());
       if (stage !== 'tuna') complain(`マグロでなく ${stage} が始まる`);
       if (seconds > 1) complain(`秒数が 0 からでない: ${seconds}`);

@@ -43,3 +43,12 @@ it('2 つのボタンを続けて押しても、始まるのは先に離した�
   release(koi, 1);
   expect(flow).toMatchObject({ screen: 'play', stage: 'tuna', scene: 0 });
 });
+
+it('先に押した魚だけに、選んだ印が付く', () => {
+  const root = createSelect({}, vi.fn());
+  const [, tuna, shark] = buttonsOf(root);
+  tuna?.click();
+  shark?.click();
+  const marks = [...root.querySelectorAll('.slot')].map((slot) => slot.matches('.chosen'));
+  expect(marks).toEqual([false, true, false]);
+});

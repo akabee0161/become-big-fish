@@ -15,7 +15,12 @@ export function createSelect(best: Best, onPick: (stage: StageId) => void): HTML
   const root = createPanel('select', slots.join(''));
   root.querySelectorAll('button').forEach((button, i) => {
     const fish = FISH[i];
-    if (fish) onPress(button, () => onPick(fish.id));
+    if (!fish) return;
+    onPress(button, () => {
+      // 始まるまで少し待つことがあるので、押せたことを名前の動きで伝える
+      if (!root.querySelector('.chosen')) button.parentElement?.classList.add('chosen');
+      onPick(fish.id);
+    });
   });
   return root;
 }

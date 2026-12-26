@@ -22,6 +22,12 @@ canvas {
   height: 100%;
   touch-action: none;
   outline: 0;
+  transition: opacity 0.5s;
+}
+/* 題の絵の用意ができるまで。見せるときだけ、ゆっくり現す */
+canvas.waiting {
+  opacity: 0;
+  transition: none;
 }
 .message {
   position: fixed;
@@ -315,6 +321,15 @@ canvas {
   padding: 7px 26px;
   border-radius: 24px;
   background: #0f362fd0;
+}
+/* 押した魚。始まるまで動き続ける */
+.select .chosen .name {
+  animation: chosen 0.35s infinite alternate ease-in-out;
+}
+@keyframes chosen {
+  to {
+    transform: scale(1.14);
+  }
 }
 .select h2 {
   font-size: 34px;
