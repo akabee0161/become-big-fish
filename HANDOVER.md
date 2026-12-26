@@ -10,8 +10,8 @@
 段階: 設計の相談
 次にやること:
 - iPhone の Safari で本番を遊んで確かめる
-- サメの見本（`docs/prototype-shark/`）を依頼者に見てもらい、見た目と手ごたえを合わせる
-- サメの設計書と実装計画を書く
+- サメの設計書を依頼者に確認してもらう
+- サメの実装計画を書く
 
 ## 決まったこと
 
@@ -22,11 +22,11 @@
 - マグロの新しい曲 2 つと効果音 2 つ、難しさは「OK」
 - 止まる時間の原因はほとんどがシェーダーだった。使い回しと前もっての用意で直す。題の 0.91 秒は、0.3 秒の目標から外す。直した後の iPhone では、題を除く全部の切り替わりが 0.06 秒以下になった
 - 本番へのデプロイ前の承認（GitHub の `production` の保護）は付けない。`main` へマージすると、そのまま本番へ出る
+- サメの見本は「OK」。シャチの数と強さだけは、測って見本から変えた（理由は設計書）
 - マグロとサメは、始める前に、魚・景色・最後の場面の見た目を見本で合わせる
 
 ## まだのこと
 
-- 配信の設定は入れた。`develop` ブランチはまだ。最初の本番デプロイが成功してから作る（先に作ると、プレビューに URL が付かない）。手順は `ankardo` の `new-game` スキルにある
 - `.coderabbit.yaml` の `!**/*.test.ts` は、最初の PR をマージしたら消す
 - 初めて開く端末での止まり方と、Android の速さ（`ISSUES.md`）
 
@@ -34,6 +34,7 @@
 
 - 設計書: `docs/superpowers/specs/2026-12-25-become-big-fish-design.md`（承認済み）
 - マグロの設計書: `docs/superpowers/specs/2026-12-25-tuna-stage-design.md`（承認済み）
+- サメの設計書: `docs/superpowers/specs/2026-12-26-shark-stage-design.md`（確認待ち）
 - コイの実装計画: `docs/superpowers/plans/2026-12-25-koi-stage.md`（完了）
 - マグロの実装計画: `docs/superpowers/plans/2026-12-25-tuna-stage.md`（承認済み。Task 10 は、iPhone の内訳を見て書き直し、承認を受けた）
 - 見本: コイは `docs/prototype/`、マグロは `docs/prototype-tuna/`、サメは `docs/prototype-shark/`（`npx vite build docs/prototype-shark --base ./ --outDir <出力先>`）
