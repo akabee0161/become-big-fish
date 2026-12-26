@@ -57,6 +57,8 @@ export function createStallLog() {
   /** 今のコマで用意を進めた画面 */
   let busy: string | undefined;
   let longest: Stall | undefined;
+  /** 始めの絵が出るまで。止まりではなく、待った時間 */
+  let first: Stall | undefined;
   return {
     /** 画面が変わった。at はその時刻（ミリ秒） */
     enter(label: string, at: number): void {
@@ -91,7 +93,11 @@ export function createStallLog() {
       open = undefined;
       busy = undefined;
     },
-    /** 画面ごとの記録。最後に、用意でいちばん長く止まった 1 回 */
-    rows: () => [...rows.values(), ...(longest ? [longest] : [])],
+    /** 絵が出た。ms はページを開いてからの時間。始めの 1 回だけ覚える */
+    shown(label: string, ms: number): void {
+      first ??= { label, ms, parts: nothing() };
+    },
+    /** 画面ごとの記録。最後に、用意でいちばん長く止まった 1 回と、始めの絵が出るまで */
+    rows: () => [...rows.values(), ...(longest ? [longest] : []), ...(first ? [first] : [])],
   };
 }

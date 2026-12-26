@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { disposeTree } from '../graphics/dispose';
 import type { Layout, Rnd } from '../rules/types';
 import {
+  CLEAR_WATER,
   type PlaceView,
   makeFloor,
   makeMotes,
@@ -150,6 +151,7 @@ export function makeRiver(layout: Layout, rnd: Rnd): PlaceView {
   return {
     root,
     water: new THREE.Color('#3f8f9a'),
+    fog: CLEAR_WATER,
     groundAt: groundHeight,
     update(time, center) {
       floor.update(time);

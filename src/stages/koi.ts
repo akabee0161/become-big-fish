@@ -5,6 +5,7 @@ const tuning: FoeTuning = { warn: 0.8, chase: 4.5, rest: 3, speed: 1.0, lead: 0.
 const POND: SceneConfig = {
   kind: 'eat',
   place: 'pond',
+  me: 'white-koi',
   need: 8,
   food: 15,
   foes: 0,
@@ -16,6 +17,7 @@ const POND: SceneConfig = {
 const RIVER: SceneConfig = {
   kind: 'hide',
   place: 'river',
+  me: 'white-koi',
   need: 10,
   food: 20,
   foes: 2,
@@ -27,6 +29,7 @@ const RIVER: SceneConfig = {
 const BASIN: SceneConfig = {
   kind: 'hunt',
   place: 'basin',
+  me: 'white-koi',
   need: 3,
   food: 0,
   foes: 3,
@@ -40,7 +43,7 @@ export const KOI: StageConfig = {
   id: 'koi',
   name: 'コイ',
   pace: 1,
-  fish: { me: 'white-koi', foe: 'red-koi' },
+  foe: 'red-koi',
   foeExit: 'eaten',
   finale: 'falls',
   songs: { swim: 'swim', chase: 'chase', finale: 'finale' },

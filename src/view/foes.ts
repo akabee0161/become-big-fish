@@ -53,6 +53,10 @@ const LOOKS: Record<FishId, FoeLook> = {
   tuna: SEA_LOOK,
   'gold-tuna': SEA_LOOK,
   shark: SEA_LOOK,
+  'kid-shark': SEA_LOOK,
+  'big-shark': SEA_LOOK,
+  orca: { ...SEA_LOOK, scale: [1.06, 1.06, 1.06] },
+  megalodon: SEA_LOOK,
 };
 
 /** 敵の見た目の大きさ。hunt では、自分より小さく見せる */
@@ -81,12 +85,12 @@ interface FoeView {
 }
 
 /** 場面にいる敵の描画。泳ぐ・泳ぎ去る・飛ばされる */
-export function makeFoes({ fish, foeExit }: StageConfig, first: SceneState) {
-  const look = LOOKS[fish.foe];
+export function makeFoes({ foe: id, foeExit }: StageConfig, first: SceneState) {
+  const look = LOOKS[id];
   const size = sizeIn(first);
   const willFade = first.config.kind === 'hunt' && foeExit === 'knocked';
   const views = first.foes.map((_, i): FoeView => {
-    const model = makeFish(fish.foe);
+    const model = makeFish(id);
     model.root.scale.set(...look.scale).multiplyScalar(size);
     // 始めから透ける材質にしておき、当たった瞬間にシェーダーを作り直さない
     if (willFade) model.setOpacity(1);

@@ -22,6 +22,12 @@ canvas {
   height: 100%;
   touch-action: none;
   outline: 0;
+  transition: opacity 0.5s;
+}
+/* 題の絵の用意ができるまで。見せるときだけ、ゆっくり現す */
+canvas.waiting {
+  opacity: 0;
+  transition: none;
 }
 .message {
   position: fixed;
@@ -279,12 +285,12 @@ canvas {
 .clock .icon .line {
   stroke: currentColor;
 }
-/* 縦画面では上下、横画面では左右に半分ずつ */
+/* 画面を魚の数で等分する。縦画面では上下、横画面では左右に並べる */
 .select {
   align-items: stretch;
   padding: 0;
 }
-.select .half {
+.select .slot {
   position: relative;
   flex: 1 1 0;
   min-height: 0;
@@ -316,9 +322,36 @@ canvas {
   border-radius: 24px;
   background: #0f362fd0;
 }
+/* 押した魚。始まるまで動き続ける */
+.select .chosen .name {
+  animation: chosen 0.35s infinite alternate ease-in-out;
+}
+@keyframes chosen {
+  to {
+    transform: scale(1.14);
+  }
+}
 .select h2 {
   font-size: 34px;
   line-height: 1.2;
+}
+/* 横画面では 1 匹分の幅が狭いので、札を小さくする */
+@media (orientation: landscape) {
+  .select .name {
+    gap: 10px;
+    padding: 5px 14px;
+  }
+  .select h2 {
+    font-size: min(34px, 3.6vw);
+  }
+  .select .clock {
+    gap: 6px;
+    font-size: min(30px, 3vw);
+  }
+  .select .clock .icon {
+    width: 1.1em;
+    height: 1.1em;
+  }
 }
 .retry {
   justify-content: flex-end;

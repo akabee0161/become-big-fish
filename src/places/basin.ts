@@ -6,6 +6,7 @@ import { seeded } from '../rules/rnd';
 import type { Layout, Rnd } from '../rules/types';
 import { stopwatch } from '../stopwatch';
 import {
+  CLEAR_WATER,
   type PlaceView,
   makeFloor,
   makeMotes,
@@ -166,6 +167,7 @@ export function makeBasin(layout: Layout, rnd: Rnd): PlaceView {
   return {
     root,
     water: new THREE.Color('#3d6c9c'),
+    fog: CLEAR_WATER,
     groundAt: groundHeight,
     update(time, center) {
       floor.update(time);

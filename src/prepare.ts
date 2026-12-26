@@ -13,6 +13,14 @@ export interface Preparer<T> {
   step(): boolean;
   /** 作ってあれば渡し、あとは手を出さない。まだなら undefined */
   take(key: string): T | undefined;
+  /**
+   * もう待たなくてよいか。シェーダーは片付けても残って使い回されるので、一度済めば、作り直しても true。
+   * 用意に失敗した物も、待っても進まないので true（使うときにまとめて作り、止まることがある）。
+   * 用意の途中で渡した物は、済んでいない
+   */
+  isDone(key: string): boolean;
+  /** 描画が途切れてシェーダーも消えた。全部を片付け、まだ済んでいない扱いに戻す */
+  forget(): void;
 }
 
 interface Job<T> {
@@ -27,6 +35,21 @@ const giveUp = (error: unknown) => console.warn('前もって用意できませ�
 /** 次に使う物を、遊びの合間に 1 つずつ用意する。失敗しても遊びは止めず、使うときに作らせる */
 export function createPreparer<T extends Warmable>(discard: (value: T) => void): Preparer<T> {
   let jobs: Job<T>[] = [];
+  /** 用意が最後まで済んだか、失敗してあきらめた物の key */
+  const known = new Set<string>();
+
+  function finish(job: Job<T>): void {
+    job.state = 'done';
+    known.add(job.key);
+  }
+
+  function want(wanted: readonly { key: string; make: () => T }[]): void {
+    const keys = new Set(wanted.map(({ key }) => key));
+    for (const { key, value } of jobs) if (value && !keys.has(key)) discard(value);
+    jobs = wanted.map(
+      ({ key, make }) => jobs.find((job) => job.key === key) ?? { key, make, state: 'waiting' },
+    );
+  }
 
   function startWarm(job: Job<T>, value: T): void {
     job.state = 'warming';
@@ -46,18 +69,12 @@ export function createPreparer<T extends Warmable>(discard: (value: T) => void):
     } else if (job.state === 'made') startWarm(job, value);
     else if (job.state === 'warm') {
       if (value.touch()) startWarm(job, value);
-      else job.state = 'done';
+      else finish(job);
     }
   }
 
   return {
-    want(wanted) {
-      const keys = new Set(wanted.map(({ key }) => key));
-      for (const { key, value } of jobs) if (value && !keys.has(key)) discard(value);
-      jobs = wanted.map(
-        ({ key, make }) => jobs.find((job) => job.key === key) ?? { key, make, state: 'waiting' },
-      );
-    },
+    want,
     step() {
       const job = jobs.find(({ state }) => state !== 'done');
       if (!job) return false;
@@ -65,7 +82,8 @@ export function createPreparer<T extends Warmable>(discard: (value: T) => void):
         advance(job);
       } catch (error) {
         giveUp(error);
-        job.state = 'done';
+        // 待っても進まないので、使うときに作らせる
+        finish(job);
       }
       return true;
     },
@@ -73,6 +91,11 @@ export function createPreparer<T extends Warmable>(discard: (value: T) => void):
       const job = jobs.find((one) => one.key === key);
       jobs = jobs.filter((one) => one !== job);
       return job?.value;
+    },
+    isDone: (key) => known.has(key),
+    forget() {
+      known.clear();
+      want([]);
     },
   };
 }

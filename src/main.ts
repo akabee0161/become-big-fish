@@ -4,6 +4,7 @@ import { createSound, initAudio } from './audio/sound';
 import { stepSeconds } from './clock';
 import type { Finale } from './finales/finale';
 import { createKoiFalls } from './finales/koi-falls';
+import { createAwake } from './finales/megalodon';
 import { createTunaJump } from './finales/tuna-jump';
 import { type Flow, type FlowEvent, START, type Screen, advance } from './flow';
 import { createFpsLog } from './fps';
@@ -39,7 +40,10 @@ const FINALE_SEED = 10;
 /** 次の画面の用意は、画面に入って落ち着いてから、このコマ数に 1 回だけ進める */
 const PREPARE_AFTER = 1;
 const PREPARE_EVERY = 3;
-const FINALES = { falls: createKoiFalls, jump: createTunaJump } as const;
+/** 用意を待つ最長。過ぎたら、残りは使うときにまとめて作る。題は、待つ間もボタンが出ている */
+const LOBBY_WAIT_SECONDS = 10;
+const PICK_WAIT_SECONDS = 3;
+const FINALES = { falls: createKoiFalls, jump: createTunaJump, awake: createAwake } as const;
 
 /** 出来事ごとの効果音。eatfoe はステージの表で決まる */
 const EFFECT_OF: Partial<Record<GameEvent, EffectId>> = {
@@ -95,6 +99,7 @@ const app = document.querySelector<HTMLElement>('#app');
 if (!app) throw new Error('#app がない');
 const canvas = document.createElement('canvas');
 canvas.setAttribute('aria-label', 'さかなが およぐ みずの なか');
+canvas.className = 'waiting';
 app.append(canvas);
 const renderer = createRenderer(canvas);
 if (renderer) start(app, renderer);
@@ -126,6 +131,10 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
   let onScreen = 0;
   /** 新しく作った景色を、まだ 1 回も描いていない。1 回目に、残りのシェーダーが作られる */
   let isFresh = false;
+  /** 選んだ魚と、待った秒数。場面 1 の用意が済むまで、選ぶ画面のまま待つ */
+  let picked: { stage: StageId; waited: number } | undefined;
+  /** 題と選ぶ画面の絵を見せずに待った秒数 */
+  let lobbyWaited = 0;
   const stalls = createStallLog();
   let panel: HTMLElement | undefined;
 
@@ -169,7 +178,7 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
 
   const scenes = createPreparer<ReadyScene>(({ view }) => view.dispose());
   const finales = createPreparer<Finale>((ready) => ready.dispose());
-  /** 題と選ぶ画面は使っている最中なので、片付けない。後から出るマグロのシェーダーだけを用意する */
+  /** 題と選ぶ画面は使っている最中なので、片付けない。後から出るマグロとサメのシェーダーだけを用意する */
   const lobbies = createPreparer<LobbyView>(() => {});
   const preparers = [lobbies, scenes, finales];
 
@@ -187,7 +196,8 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
       key: `${of} ${no}`,
       make: () => makeScene(of, no),
     });
-    if (now) scenes.want([sceneJob('koi', 0), sceneJob('tuna', 0)]);
+    if (picked) scenes.want([sceneJob(picked.stage, 0)]);
+    else if (now) scenes.want([sceneJob('koi', 0), sceneJob('tuna', 0), sceneJob('shark', 0)]);
     else if (playing && scene !== 2) scenes.want([sceneJob(id, scene === 0 ? 1 : 2)]);
     else scenes.want([]);
     const isLast = playing && scene === 2;
@@ -198,6 +208,28 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
     const isBusy = stopwatch.time('shader', () => preparers.some((preparer) => preparer.step()));
     if (isBusy) stalls.prepared(labelOf(flow));
     return isBusy;
+  }
+
+  /** 題と選ぶ画面の絵の用意が、まだ済んでいないか */
+  const isWaiting = () =>
+    lobby !== undefined && !lobbies.isDone('lobby') && lobbyWaited < LOBBY_WAIT_SECONDS;
+
+  function pick(stage: StageId): void {
+    if (picked) return;
+    picked = { stage, waited: 0 };
+    prepareNext();
+    wait(0);
+  }
+
+  /** 用意を待つ。遊びの 1 コマの長さには上限があり、遅い端末ほど待ちすぎるので、本当の秒数を渡す */
+  function wait(seconds: number): void {
+    if (isWaiting()) lobbyWaited += seconds;
+    if (!picked) return;
+    picked.waited += seconds;
+    const { stage, waited } = picked;
+    if (scenes.isDone(`${stage} 0`) || waited >= PICK_WAIT_SECONDS) {
+      dispatch({ type: 'pick', stage });
+    }
   }
 
   /** 場面を始める。用意した物があれば使う。やり直しでは、石や隠れ場所の位置を変えない */
@@ -258,6 +290,7 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
 
   function enter(before: Flow): void {
     onScreen = 0;
+    picked = undefined;
     stalls.enter(labelOf(flow), performance.now());
     // 芝居を飛ばした指は、そのまま泳ぐのに使える。前の場面の指は、芝居に入るときに忘れている
     if (before.screen !== 'intro') input.reset();
@@ -268,7 +301,7 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
         break;
       case 'select':
         openLobby('select');
-        showPanel(createSelect(loadBest(storage), (stage) => dispatch({ type: 'pick', stage })));
+        showPanel(createSelect(loadBest(storage), pick));
         break;
       case 'intro':
         startIntro();
@@ -369,6 +402,7 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
   function render(): void {
     const now = view();
     if (!now) return;
+    canvas.classList.remove('waiting');
     if (isFresh) stopwatch.time('shader', now.render);
     else now.render();
     isFresh = false;
@@ -385,11 +419,19 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
     // nowMs は実際に動き始めた時刻より早いことがあり、作った時間と 1 コマずれる
     stalls.frame(performance.now(), stopwatch.take());
     const dt = stepSeconds(nowMs, lastMs);
+    const passed = Math.max(0, nowMs - lastMs) / 1000;
     lastMs = nowMs;
     step(dt, input.read());
-    // 試しに描いた絵は、すぐ後の本番の絵で上書きされる
-    if (onScreen > PREPARE_AFTER && ++frames % PREPARE_EVERY === 0) stepPrepare();
-    render();
+    wait(passed);
+    // 試しに描いた絵は、すぐ後の本番の絵で上書きされる。待たせている間は、毎コマ進める
+    if (isWaiting() || picked) stepPrepare();
+    else if (onScreen > PREPARE_AFTER && ++frames % PREPARE_EVERY === 0) stepPrepare();
+    if (isWaiting()) canvas.classList.add('waiting');
+    else {
+      render();
+      // 絵が出る前に先へ進むと、始めに見える絵は題とは限らない
+      stalls.shown(`始めの絵（${labelOf(flow)}）が出るまで`, performance.now());
+    }
     if (!debug) return;
     const label = labelOf(flow);
     fps.add(label, nowMs);
@@ -423,7 +465,8 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
     () => {
       lost = false;
       // シェーダーも消えたので、用意をやり直す
-      for (const preparer of preparers) preparer.want([]);
+      for (const preparer of preparers) preparer.forget();
+      lobbyWaited = 0;
       prepareNext();
       follow();
     },
@@ -454,8 +497,11 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
       flow = { screen, stage, scene, seconds };
       enter({ screen: 'select', stage, scene: 0, seconds: 0 });
     };
+    /** 用意を待たずに描く。撮る絵に、ゆっくり現れる途中が写らないようにする */
     const play = (seconds: number, want: Want | null = null) => {
+      canvas.style.transition = 'none';
       for (let i = 0; i < Math.round(seconds * 60); i++) step(1 / 60, want);
+      wait(seconds);
       render();
     };
     /** 今鳴っている音の、いちばん大きい振れ */

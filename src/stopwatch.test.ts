@@ -98,4 +98,17 @@ describe('止まった時間の記録', () => {
       ['用意（コイ 1）', 300],
     ]);
   });
+
+  it('始めの絵が出るまでの時間は、1 回目だけを覚え、最後に出す', () => {
+    const log = createStallLog();
+    log.shown('絵', 900);
+    log.shown('絵', 950);
+    log.frame(0, parts(0));
+    log.enter('コイ 1', 0);
+    log.frame(50, parts(10));
+    expect(log.rows().map(({ label, ms }) => [label, ms])).toEqual([
+      ['コイ 1', 50],
+      ['絵', 900],
+    ]);
+  });
 });
