@@ -5,13 +5,18 @@ const advance = (page, seconds, want = null) =>
 const jump = (page, screen, scene = 0, seconds = 0, stage = 'koi') =>
   page.evaluate((args) => window.game.jump(...args), [screen, scene, seconds, stage]);
 
-/** 同じ台本を、両方のステージで続けて行う。撮った絵の名前には、ステージの名前が付く */
-const onBothStages = (play) => async (page, shoot, complain) => {
-  for (const stage of ['koi', 'tuna']) {
+/** 同じ台本を、いくつかのステージで続けて行う。撮った絵の名前には、ステージの名前が付く */
+const onStages = (stages, play) => async (page, shoot, complain) => {
+  for (const stage of stages) {
     const shootStage = (label) => shoot(label ? `${stage}-${label}` : stage);
     await play(page, shootStage, complain, stage);
   }
 };
+const onBothStages = (play) => onStages(['koi', 'tuna'], play);
+const onEveryStage = (play) => onStages(['koi', 'tuna', 'shark'], play);
+
+/** 隠れて見せる場所の番号。サメは、岩の門・船の前・船の後ろ */
+const HIDES = { koi: { '': 0 }, tuna: { '': 0 }, shark: { arch: 0, bow: 4, stern: 5 } };
 
 const FISH = [
   'white-koi',
@@ -398,8 +403,8 @@ export const SCRIPTS = {
     },
   },
   gate: {
-    async play(page, shoot) {
-      await jump(page, 'play');
+    play: onEveryStage(async (page, shoot, _complain, stage) => {
+      await jump(page, 'play', 0, 0, stage);
       await advance(page, 0.1);
       await shoot('0');
       await feed(page, 4);
@@ -412,10 +417,10 @@ export const SCRIPTS = {
       await place(page, { x: 3, z: 1, h: 0, rate: 0 });
       await advance(page, 1.2);
       await shoot('8');
-    },
+    }),
   },
   rescue: {
-    play: onBothStages(async (page, shoot, _complain, stage) => {
+    play: onEveryStage(async (page, shoot, _complain, stage) => {
       await jump(page, 'intro', 1, 0, stage);
       for (const [label, seconds] of Object.entries({ a: 0.7, b: 0.9, c: 1, d: 1 })) {
         await advance(page, seconds);
@@ -424,7 +429,7 @@ export const SCRIPTS = {
     }),
   },
   scare: {
-    play: onBothStages(async (page, shoot, _complain, stage) => {
+    play: onEveryStage(async (page, shoot, _complain, stage) => {
       await jump(page, 'intro', 2, 0, stage);
       await advance(page, 0.4);
       await shoot('seen');
@@ -434,25 +439,28 @@ export const SCRIPTS = {
   },
   hidden: {
     // 隠れると自分が透け、追っていた敵が「？」を出すか
-    play: onBothStages(async (page, shoot, complain, stage) => {
-      await jump(page, 'play', 1, 0, stage);
-      await page.evaluate(() => {
-        const state = window.game.state();
-        const { x, z } = state.hides[0];
-        Object.assign(state.me, { x: x - 0.5, z });
-        Object.assign(state.foes[0], { x: x + 4.5, y: 2, z, h: Math.PI, mode: 'chase', left: 4 });
-      });
-      await advance(page, 0.3);
-      await shoot();
-      const { hidden, lost } = await page.evaluate(() => {
-        const state = window.game.state();
-        return { hidden: state.hidden, lost: state.foes[0].lost };
-      });
-      if (!hidden || lost <= 0) complain(`${stage}: 隠れても見失わない`);
+    play: onEveryStage(async (page, shoot, complain, stage) => {
+      for (const [label, no] of Object.entries(HIDES[stage])) {
+        await jump(page, 'play', 1, 0, stage);
+        await page.evaluate((i) => {
+          const state = window.game.state();
+          const { x, z } = state.hides[i];
+          Object.assign(state.me, { x: x - 0.5, z });
+          const foe = { x: x + 4.5, y: 2, z, h: Math.PI, mode: 'chase', left: 4 };
+          Object.assign(state.foes[0], foe);
+        }, no);
+        await advance(page, 0.3);
+        await shoot(label);
+        const { hidden, lost } = await page.evaluate(() => {
+          const state = window.game.state();
+          return { hidden: state.hidden, lost: state.foes[0].lost };
+        });
+        if (!hidden || lost <= 0) complain(`${stage} ${label}: 隠れても見失わない`);
+      }
     }),
   },
   chased: {
-    play: onBothStages(async (page, shoot, _complain, stage) => {
+    play: onEveryStage(async (page, shoot, _complain, stage) => {
       await jump(page, 'play', 1, 0, stage);
       await page.evaluate(() => {
         Object.assign(window.game.state().foes[0], { x: -6, z: 1, h: 0, mode: 'chase', left: 4 });
@@ -462,8 +470,8 @@ export const SCRIPTS = {
     }),
   },
   knock: {
-    // サメが飛ばされて消えるか。最後の 1 匹に当てた直後に門をくぐっても、続けられるか
-    async play(page, shoot, complain) {
+    // 灰色のサメやシャチが飛ばされて消えるか。最後の 1 匹に当てた直後に門をくぐっても、続けられるか
+    play: onStages(['tuna', 'shark'], async (page, shoot, complain, stage) => {
       const hit = (no) =>
         page.evaluate((i) => {
           const { me, foes } = window.game.state();
@@ -471,7 +479,7 @@ export const SCRIPTS = {
           Object.assign(foes[i], { x, y: me.y, z });
           window.game.advance(1 / 60);
         }, no);
-      await jump(page, 'play', 2, 0, 'tuna');
+      await jump(page, 'play', 2, 0, stage);
       await advance(page, 0.3);
       await hit(0);
       await shoot('0');
@@ -487,7 +495,7 @@ export const SCRIPTS = {
       if (!(await page.evaluate(() => window.game.state().open))) complain('門が開かない');
       await advance(page, 1);
       if ((await screenOf(page)) !== 'finale') complain('門をくぐれない');
-    },
+    }),
   },
   pause: {
     async play(page, shoot, complain) {
