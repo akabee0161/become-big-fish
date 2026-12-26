@@ -200,9 +200,11 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
     const isLast = playing && scene === 2;
     finales.want(isLast ? [{ key: id, make: () => makeFinale(id) }] : []);
   }
-  const stepPrepare = () => preparers.some((preparer) => preparer.step());
-  function prepareInFrame(): void {
-    if (stopwatch.time('shader', stepPrepare)) stalls.prepared(labelOf(flow));
+  /** 用意の仕事を 1 つだけ進める。することがなければ false */
+  function stepPrepare(): boolean {
+    const isBusy = stopwatch.time('shader', () => preparers.some((preparer) => preparer.step()));
+    if (isBusy) stalls.prepared(labelOf(flow));
+    return isBusy;
   }
 
   /** 場面を始める。用意した物があれば使う。やり直しでは、石や隠れ場所の位置を変えない */
@@ -401,7 +403,7 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
     lastMs = nowMs;
     step(dt, input.read());
     // 試しに描いた絵は、すぐ後の本番の絵で上書きされる
-    if (onScreen > PREPARE_AFTER && ++frames % PREPARE_EVERY === 0) prepareInFrame();
+    if (onScreen > PREPARE_AFTER && ++frames % PREPARE_EVERY === 0) stepPrepare();
     render();
     if (!debug) return;
     const label = labelOf(flow);
