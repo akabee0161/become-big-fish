@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AWAKE_TIMES, EYE, diveAt, flashAt, megalodonAt, mouthAt } from './megalodon';
+import { AWAKE_TIMES, EYE, diveAt, flashAt, megalodonAt, mouthAt, orcaAt } from './megalodon';
 
 const DT = 1 / 60;
 const { flash, end } = AWAKE_TIMES;
@@ -39,4 +39,16 @@ describe('メガロドンになる場面の時間割', () => {
     expect(Math.max(...later)).toBeLessThanOrEqual(0.2);
     expect(Math.min(...later)).toBeGreaterThanOrEqual(0);
   });
+});
+
+it('逃げるシャチは、現れてから 1 分間、後ろへ戻らない', () => {
+  const step = 1 / 60;
+  // メガロドンは同じ道の後ろから来る。道の先へ進む向きと、シャチの動く向きを比べる
+  for (const no of [0, 1, 2]) {
+    for (let t = 9; t < 69; t += step) {
+      const go = orcaAt(t + step, no).sub(orcaAt(t, no));
+      const way = megalodonAt(t + 3).sub(megalodonAt(t + 1.5));
+      expect(go.dot(way)).toBeGreaterThan(0);
+    }
+  }
 });

@@ -154,7 +154,7 @@ async function watchJump(page, shoot, complain) {
 async function watchAwake(page, shoot, complain) {
   await jump(page, 'finale', 0, 0, 'shark');
   let now = 0;
-  for (const at of [1, 3, 4.5, 4.7, 5, 5.5, 6.5, 8, 10, 14, 20, 60]) {
+  for (const at of [1, 3, 4.5, 4.7, 5, 5.5, 6.5, 8, 9.1, 9.5, 10, 14, 20, 60]) {
     await advance(page, at - now);
     now = at;
     await shoot(String(at));

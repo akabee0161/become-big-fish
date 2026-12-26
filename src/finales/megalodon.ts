@@ -70,8 +70,9 @@ export function flashAt(t: number): number {
 }
 
 /** no 番目のシャチの通り道。メガロドンの少し先を逃げる */
-function orcaAt(t: number, no: number): THREE.Vector3 {
-  const start = 2 * Math.exp(-(t - FLASH - ORCAS_AT) * 0.9);
+export function orcaAt(t: number, no: number): THREE.Vector3 {
+  // 始めは余分に離れていて、だんだん追いつかれる。0.9 を掛けた速さが 1 に近いと、道を後ろへ戻ってしまう
+  const start = 0.7 * Math.exp(-(t - FLASH - ORCAS_AT) * 0.9);
   const ahead = 1.75 + no * 0.3 + 0.12 * Math.sin(t * 1.1 + no * 2) + start;
   const at = megalodonAt(t + ahead);
   at.y += ORCA_HEIGHTS[no] ?? 0;
