@@ -8,11 +8,19 @@ export interface PlaceView {
   root: THREE.Group;
   /** 水の色。背景と、遠くのかすみに使う */
   water: THREE.Color;
+  /** かすみ始める距離と、水の色だけになる距離 */
+  fog: { near: number; far: number };
   groundAt(x: number, z: number): number;
-  /** time は秒、center は自分の位置（光と水のちりが付いてくる） */
-  update(time: number, center: { x: number; z: number }): void;
+  /**
+   * time は秒、center は自分の位置（光と水のちりが付いてくる）。
+   * hider は隠れ場所に入る魚の位置で、その上の岩や船室が透ける。省くと center
+   */
+  update(time: number, center: { x: number; z: number }, hider?: { x: number; z: number }): void;
   dispose(): void;
 }
+
+/** 浅い所と沖の、水のかすみ方 */
+export const CLEAR_WATER = { near: 15, far: 46 } as const;
 
 export type GroundAt = (x: number, z: number) => number;
 
@@ -95,13 +103,14 @@ export function makeSurface(bright: string, dark: string) {
   return { mesh, update: (time: number) => map.offset.set(-time * 0.01, time * 0.013) };
 }
 
-/** 水底。light は、ゆれる光のもようの色 */
+/** 水底。light は、ゆれる光のもようの色、cells は 1 辺のますの数 */
 export function makeFloor(
   groundAt: GroundAt,
   colors: { a: string; b: string; light: string; drift?: { x: number; y: number } },
   rnd: Rnd,
+  cells = 80,
 ) {
-  const geometry = new THREE.PlaneGeometry(84, 84, 80, 80).rotateX(-Math.PI / 2);
+  const geometry = new THREE.PlaneGeometry(84, 84, cells, cells).rotateX(-Math.PI / 2);
   const position = geometry.getAttribute('position');
   const [a, b, color] = [new THREE.Color(colors.a), new THREE.Color(colors.b), new THREE.Color()];
   const painted: number[] = [];
@@ -127,6 +136,45 @@ export function makeFloor(
   mesh.receiveShadow = true;
   const { x, y } = colors.drift ?? { x: 0.012, y: 0.009 };
   return { mesh, update: (time: number) => glow.offset.set(time * x, time * y) };
+}
+
+interface RayShape {
+  count: number;
+  wide: number;
+  tall: number;
+  lean: number;
+  /** 真ん中からの、いちばん近い距離と、そこからの広がり */
+  near: number;
+  spread: number;
+  y: number;
+}
+
+/** 水面から差しこむ光の筋。濃さは、使う側が毎コマ決める */
+export function makeRays(
+  color: string,
+  dot: THREE.Texture,
+  { count, wide, tall, lean, near, spread, y }: RayShape,
+  rnd: Rnd,
+) {
+  const material = new THREE.MeshBasicMaterial({
+    map: dot,
+    color,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+    fog: false,
+  });
+  const shape = new THREE.PlaneGeometry(wide, tall).rotateZ(lean);
+  const mesh = new THREE.InstancedMesh(shape, material, count);
+  const matrix = new THREE.Matrix4();
+  for (let i = 0; i < count; i++) {
+    const angle = rnd() * Math.PI * 2;
+    const far = near + rnd() * spread;
+    matrix.makeRotationY(rnd() * 3).setPosition(Math.cos(angle) * far, y, Math.sin(angle) * far);
+    mesh.setMatrixAt(i, matrix);
+  }
+  return { mesh, material };
 }
 
 /** でこぼこした岩の形 */
@@ -336,6 +384,8 @@ export function makeSun() {
   sun.shadow.bias = -0.002;
   sun.shadow.normalBias = 0.03;
   return {
+    sky,
+    sun,
     lights: [sky, sun, sun.target],
     update({ x, z }: { x: number; z: number }) {
       sun.target.position.set(x, 0, z);

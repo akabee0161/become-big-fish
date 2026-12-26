@@ -36,7 +36,16 @@ export interface Layout {
   gate: { x: number; z: number };
 }
 
-export type PlaceId = 'pond' | 'river' | 'basin' | 'morning-sea' | 'day-sea' | 'evening-sea';
+export type PlaceId =
+  | 'pond'
+  | 'river'
+  | 'basin'
+  | 'morning-sea'
+  | 'day-sea'
+  | 'evening-sea'
+  | 'valley'
+  | 'wreck'
+  | 'abyss';
 
 /** 敵の強さ。warn・chase・rest・lead は秒、speed は自分の速さを 1 とした倍率 */
 export interface FoeTuning {
@@ -55,6 +64,8 @@ export interface SceneConfig {
   /** eat: 食べるだけ／hide: 逃げて隠れながら食べる／hunt: 敵を食べる */
   kind: 'eat' | 'hide' | 'hunt';
   place: PlaceId;
+  /** 自分の魚 */
+  me: FishId;
   /** 門が開くまでに食べる数 */
   need: number;
   food: number;
@@ -67,19 +78,29 @@ export interface SceneConfig {
   tuning: FoeTuning;
 }
 
-export type StageId = 'koi' | 'tuna';
-export type FishId = 'white-koi' | 'red-koi' | 'tuna' | 'gold-tuna' | 'shark';
+export type StageId = 'koi' | 'tuna' | 'shark';
+/** shark は、マグロのステージの敵の灰色のサメ */
+export type FishId =
+  | 'white-koi'
+  | 'red-koi'
+  | 'tuna'
+  | 'gold-tuna'
+  | 'shark'
+  | 'kid-shark'
+  | 'big-shark'
+  | 'orca'
+  | 'megalodon';
 
 export interface StageConfig {
   id: StageId;
   name: string;
   /** 遊びの進む速さ。コイを 1 とした倍率 */
   pace: number;
-  fish: { me: FishId; foe: FishId };
+  foe: FishId;
   /** hunt で当てた敵の去り方。eaten: 食べられて消える／knocked: 飛ばされて逃げる */
   foeExit: 'eaten' | 'knocked';
-  /** 最後の場面。falls: 滝のぼり／jump: 夕日へのジャンプ */
-  finale: 'falls' | 'jump';
+  /** 最後の場面。falls: 滝のぼり／jump: 夕日へのジャンプ／awake: メガロドンになる */
+  finale: 'falls' | 'jump' | 'awake';
   /** swim: 場面 1 と 3／chase: 場面 2／finale: 最後の場面 */
   songs: { swim: SongId; chase: SongId; finale: SongId };
   /** hunt で敵に当てたときの音 */

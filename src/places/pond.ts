@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { disposeTree } from '../graphics/dispose';
 import type { Layout, Rnd } from '../rules/types';
 import {
+  CLEAR_WATER,
   type PlaceView,
   makeFloor,
   makeMotes,
@@ -28,6 +29,7 @@ export function makePond(layout: Layout, rnd: Rnd): PlaceView {
   return {
     root,
     water: new THREE.Color('#4f8f7a'),
+    fog: CLEAR_WATER,
     groundAt: groundHeight,
     update(time, center) {
       floor.update(time);

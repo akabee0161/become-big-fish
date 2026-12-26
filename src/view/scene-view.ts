@@ -60,12 +60,17 @@ const SEA_LOOK: MyLook = {
   amp: 0.2,
   hidden: 0.5,
 };
+const BLUE_SHARK_LOOK: MyLook = { ...SEA_LOOK, beats: 1.5 };
 const LOOKS: Record<FishId, MyLook> = {
   'white-koi': KOI_LOOK,
   'red-koi': KOI_LOOK,
   tuna: SEA_LOOK,
   'gold-tuna': SEA_LOOK,
   shark: SEA_LOOK,
+  'kid-shark': BLUE_SHARK_LOOK,
+  'big-shark': BLUE_SHARK_LOOK,
+  orca: SEA_LOOK,
+  megalodon: SEA_LOOK,
 };
 
 /** 芝居の位置を、泳ぐ物の形にそろえる */
@@ -79,14 +84,14 @@ export function createSceneView(
   rnd: Rnd,
 ): SceneView {
   const { config, layout } = first;
-  const look = LOOKS[stage.fish.me];
+  const look = LOOKS[config.me];
   const scene = new THREE.Scene();
   const placeView = makePlace(config.place, layout, rnd);
   const { groundAt } = placeView;
   scene.background = placeView.water;
-  scene.fog = new THREE.Fog(placeView.water, 15, 46);
+  scene.fog = new THREE.Fog(placeView.water, placeView.fog.near, placeView.fog.far);
   const follow = createFollowCamera(first.me);
-  const me = makeFish(stage.fish.me);
+  const me = makeFish(config.me);
   const foes = makeFoes(stage, first);
   const shoals = config.shoals > 0 ? makeShoals(config.shoals, rnd) : undefined;
   const food = makeFoodView(first.food.length);
@@ -103,7 +108,7 @@ export function createSceneView(
   for (const root of foes.roots) scene.add(root);
   if (shoals) scene.add(shoals.mesh);
   /** 助ける芝居で追われる小さな仲間 */
-  const prey = config.kind === 'hide' ? makeFish(stage.fish.me) : undefined;
+  const prey = config.kind === 'hide' ? makeFish(config.me) : undefined;
   if (prey) {
     prey.root.scale.setScalar(PREY_SIZE);
     scene.add(prey.root);
@@ -165,19 +170,19 @@ export function createSceneView(
     stars.update(position, fish, size, follow.camera, time);
   }
 
-  /** others は、自分のほかに泳いでいる物。dodged は、群れの小魚がよける相手 */
-  function drawCommon(state: SceneState, others: Fish[], dodged: Fish, dt: number): void {
+  /** others は、自分のほかに泳いでいる物。hider は、群れの小魚がよけ、隠れ場所の上が透ける相手 */
+  function drawCommon(state: SceneState, others: Fish[], hider: Fish, dt: number): void {
     time += dt;
     size += (sizeOf(state) - size) * (1 - Math.exp(-dt * 3));
     drawMe(state, dt);
     foes.update(state, dt);
-    shoals?.update(time, state.hides, dodged);
+    shoals?.update(time, state.hides, hider);
     drawGate(state, dt);
     food.update(state.food);
     lines.update([state.me, ...others, ...state.food.filter(({ wait }) => wait <= 0)]);
     follow.update(state.me, size, groundAt, dt);
     ring.update(size, follow.camera, dt);
-    placeView.update(time, state.me);
+    placeView.update(time, state.me, hider);
     lines.mesh.visible = state.over !== 'lose';
     if (state.over === 'lose') drawFaint(state, dt);
   }

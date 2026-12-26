@@ -68,13 +68,26 @@ it('コイの記録を残したまま、マグロの記録を足せる', () => {
   expect(loadBest(open)).toEqual({ koi: 60, tuna: 90 });
 });
 
+it('コイとマグロの記録を残したまま、サメの記録を足せる', () => {
+  const { open } = fakeStorage('{"koi":60,"tuna":90}');
+  expect(saveBest(open, 'shark', 120)).toEqual({ koi: 60, tuna: 90, shark: 120 });
+  expect(loadBest(open)).toEqual({ koi: 60, tuna: 90, shark: 120 });
+});
+
 it.each([
   ['{"koi":"x","tuna":90}', { tuna: 90 }],
   ['{"koi":60,"tuna":-1}', { koi: 60 }],
-])('片方だけ壊れた %s は、もう片方を残す', (saved, best) => {
+  ['{"koi":60,"tuna":90,"shark":"x"}', { koi: 60, tuna: 90 }],
+])('1 つだけ壊れた %s は、ほかを残す', (saved, best) => {
   expect(loadBest(fakeStorage(saved).open)).toEqual(best);
 });
 
+it('サメの記録だけが壊れていても、書き直すと 3 つともそろう', () => {
+  const { open } = fakeStorage('{"koi":60,"tuna":90,"shark":"x"}');
+  expect(saveBest(open, 'shark', 120)).toEqual({ koi: 60, tuna: 90, shark: 120 });
+  expect(loadBest(open)).toEqual({ koi: 60, tuna: 90, shark: 120 });
+});
+
 it('知らない名前の記録は読まない', () => {
-  expect(loadBest(fakeStorage('{"shark":5}').open)).toEqual({});
+  expect(loadBest(fakeStorage('{"whale":5}').open)).toEqual({});
 });

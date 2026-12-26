@@ -5,13 +5,31 @@ const advance = (page, seconds, want = null) =>
 const jump = (page, screen, scene = 0, seconds = 0, stage = 'koi') =>
   page.evaluate((args) => window.game.jump(...args), [screen, scene, seconds, stage]);
 
-/** 同じ台本を、両方のステージで続けて行う。撮った絵の名前には、ステージの名前が付く */
-const onBothStages = (play) => async (page, shoot, complain) => {
-  for (const stage of ['koi', 'tuna']) {
+/** 同じ台本を、いくつかのステージで続けて行う。撮った絵の名前には、ステージの名前が付く */
+const onStages = (stages, play) => async (page, shoot, complain) => {
+  for (const stage of stages) {
     const shootStage = (label) => shoot(label ? `${stage}-${label}` : stage);
     await play(page, shootStage, complain, stage);
   }
 };
+/** 選ぶ画面に並ぶ順 */
+const STAGES = ['koi', 'tuna', 'shark'];
+const onEveryStage = (play) => onStages(STAGES, play);
+
+/** 隠れて見せる場所の番号。サメは、岩の門・船の前・船の後ろ */
+const HIDES = { koi: { '': 0 }, tuna: { '': 0 }, shark: { arch: 0, bow: 4, stern: 5 } };
+
+const FISH = [
+  'white-koi',
+  'red-koi',
+  'tuna',
+  'gold-tuna',
+  'shark',
+  'kid-shark',
+  'big-shark',
+  'orca',
+  'megalodon',
+];
 
 const screenOf = (page) => page.evaluate(() => window.game.flow().screen);
 
@@ -90,10 +108,7 @@ async function playThrough(page, shoot, complain, stage) {
   await press();
   await expectScreen('select');
   await see('select', 1.5);
-  await page
-    .locator('.select .fish')
-    .nth(stage === 'koi' ? 0 : 1)
-    .click();
+  await page.locator('.select .fish').nth(STAGES.indexOf(stage)).click();
   await expectScreen('play');
   const picked = await page.evaluate(() => window.game.flow().stage);
   if (picked !== stage) complain(`${stage} を押したのに ${picked} が始まる`);
@@ -133,6 +148,26 @@ async function watchJump(page, shoot, complain) {
     await shoot(String(at));
   }
   if ((await screenOf(page)) !== 'end') complain('終わりの画面にならない');
+}
+
+/** メガロドンになる場面。終わりの後も回り続けるかと、⏭ で飛ばした後にカメラが振れないか */
+async function watchAwake(page, shoot, complain) {
+  await jump(page, 'finale', 0, 0, 'shark');
+  let now = 0;
+  for (const at of [1, 3, 4.5, 4.7, 5, 5.5, 6.5, 8, 9.1, 9.5, 10, 14, 20, 60]) {
+    await advance(page, at - now);
+    now = at;
+    await shoot(String(at));
+  }
+  if ((await screenOf(page)) !== 'end') complain('終わりの画面にならない');
+  await jump(page, 'finale', 0, 0, 'shark');
+  await advance(page, 2);
+  await page.locator('.finale button').first().click();
+  await advance(page, 1 / 60);
+  await shoot('skip');
+  await advance(page, 0.5);
+  await shoot('skip-0.5');
+  if ((await screenOf(page)) !== 'end') complain('⏭ で終わりの画面にならない');
 }
 
 /** 場面を行き来しても、形・絵・シェーダーが増え続けないか */
@@ -226,7 +261,7 @@ const interruptPrepare = async (page, shoot, complain) => {
     });
   };
   // 使い回す絵と背景の板は、1 回描くと残り続けるので、全部の場面を先に描いてから数える
-  for (const stage of ['koi', 'tuna']) {
+  for (const stage of STAGES) {
     for (const [screen, no] of [
       ['play', 0],
       ['play', 1],
@@ -246,7 +281,7 @@ const interruptPrepare = async (page, shoot, complain) => {
   for (const steps of [1, 2, 4, 9]) {
     await home();
     await prepare(page, steps);
-    await press('.select .fish:last-of-type');
+    await press('.select .fish');
     await expectScreen('play');
     await prepare(page, steps);
     await press('.hud [aria-label="とめる"]');
@@ -268,7 +303,7 @@ const interruptPrepare = async (page, shoot, complain) => {
   await changeContext(page, 'lose');
   await changeContext(page, 'restore');
   await page.evaluate(() => window.game.pause());
-  // 選ぶ画面のまま途切れて戻っても、マグロまで用意し直すか
+  // 選ぶ画面のまま途切れて戻っても、マグロとサメまで用意し直すか
   await jump(page, 'title');
   await prepare(page);
   const before = await programs(page);
@@ -277,16 +312,50 @@ const interruptPrepare = async (page, shoot, complain) => {
   if ((await programs(page)) !== before) complain('戻った後に、選ぶ画面でシェーダーを作る');
   await jump(page, 'play', 1, 0, 'tuna');
   // 途切れる前に作った物を片付けた分のエラーは読み捨てる
-  await page.evaluate(() => window.game.gl.getError());
+  const readError = () => page.evaluate(() => window.game.gl.getError());
+  await readError();
   await advance(page, 1);
   await shoot('restored');
-  const error = await page.evaluate(() => window.game.gl.getError());
-  if (error) complain(`WebGL のエラー ${error}`);
+  const checkError = async (label) => {
+    const error = await readError();
+    if (error) complain(`${label}: WebGL のエラー ${error}`);
+  };
+  await checkError('戻った後のマグロ');
+
+  /** サメのボタンを押して、場面 1 が描けるか */
+  const pickShark = async (label, isRestored = false) => {
+    await press('.select .slot:last-of-type .fish');
+    // 選ぶ画面を、途切れる前に作った物ごと片付けた分のエラーは読み捨てる
+    const old = await readError();
+    if (old && !isRestored) complain(`${label}: 片付けで WebGL のエラー ${old}`);
+    await advance(page, 0.5);
+    await expectScreen('play');
+    const picked = await page.evaluate(() => window.game.flow().stage);
+    if (picked !== 'shark') complain(`${label}: サメでなく ${picked} が始まる`);
+    await checkError(label);
+    await shoot(label);
+  };
+  // 選ぶ画面に着いて 1 コマ目に押す
+  await jump(page, 'title');
+  await jump(page, 'select');
+  await advance(page, 1 / 60);
+  await pickShark('shark-first');
+  // 用意の途中で描画を取り上げて、戻した後に押す
+  await jump(page, 'title');
+  await jump(page, 'select');
+  await advance(page, 0.1);
+  await prepare(page, 3);
+  await changeContext(page, 'lose');
+  await changeContext(page, 'restore');
+  await page.evaluate(() => window.game.pause());
+  await prepare(page, 2);
+  await checkError('戻った後の選ぶ画面');
+  await pickShark('shark-restored', true);
 };
 
 export const SCRIPTS = {
-  flow: { play: onBothStages(playThrough) },
-  wide: { width: 760, height: 390, play: onBothStages(playThrough) },
+  flow: { play: onEveryStage(playThrough) },
+  wide: { width: 760, height: 390, play: onEveryStage(playThrough) },
   scenes: {
     async play(page, shoot) {
       for (const no of [0, 1, 2]) {
@@ -297,10 +366,10 @@ export const SCRIPTS = {
     },
   },
   select: {
-    // 記録なし・コイだけ・両方の 3 通りを、3 つの大きさで。音のボタンで遊びが始まらないか
+    // 記録なし・コイだけ・3 つともの 3 通りを、4 つの大きさで。音のボタンで遊びが始まらないか
     async play(page, shoot, complain) {
-      const SAVED = { none: {}, koi: { koi: 83 }, both: { koi: 83, tuna: 754 } };
-      const SIZES = { tall: [390, 760], small: [320, 568], wide: [760, 390] };
+      const SAVED = { none: {}, koi: { koi: 83 }, all: { koi: 83, tuna: 754, shark: 599 } };
+      const SIZES = { tall: [390, 760], small: [320, 568], wide: [760, 390], pad: [1024, 768] };
       for (const [size, [width, height]] of Object.entries(SIZES)) {
         await page.setViewportSize({ width, height });
         for (const [label, best] of Object.entries(SAVED)) {
@@ -313,10 +382,24 @@ export const SCRIPTS = {
           await advance(page, 0.02);
           await shoot(`${size}-${label}`);
         }
-        const [a, b] = [0, 1].map((i) => page.locator('.select .fish').nth(i).boundingBox());
-        const [koi, tuna] = [await a, await b];
-        if (koi.width * koi.height + tuna.width * tuna.height !== width * height)
-          complain(`${size}: 2 つのボタンの間にすき間がある`);
+        const boxesOf = (selector) =>
+          page.locator(selector).evaluateAll((all) =>
+            all.map((one) => {
+              const { left, right, top, bottom, width, height } = one.getBoundingClientRect();
+              return { left, right, top, bottom, width, height };
+            }),
+          );
+        const buttons = await boxesOf('.select .fish');
+        const names = await boxesOf('.select .name');
+        const area = buttons.reduce((sum, box) => sum + box.width * box.height, 0);
+        if (buttons.length !== STAGES.length || Math.abs(area - width * height) > 1)
+          complain(`${size}: ボタンの間にすき間がある`);
+        buttons.forEach((button, i) => {
+          if (Math.min(button.width, button.height) < 48) complain(`${size}: ボタンが小さい`);
+          const name = names[i];
+          if (name.left < button.left || name.right > button.right || name.top < button.top)
+            complain(`${size}: 名前の札がボタンからはみ出す`);
+        });
         await page.locator('.select .sound-button').click();
         if ((await screenOf(page)) !== 'select') complain(`${size}: 音のボタンで遊びが始まる`);
         await page.locator('.select .sound-button').click();
@@ -324,10 +407,10 @@ export const SCRIPTS = {
     },
   },
   fish: {
-    // 5 種類の魚を、横・斜め・上から見る
+    // 全部の魚を、横・斜め・上から見る
     async play(page, shoot) {
       await page.addStyleTag({ content: '.panel { display: none }' });
-      for (const id of ['white-koi', 'red-koi', 'tuna', 'gold-tuna', 'shark']) {
+      for (const id of FISH) {
         for (const [label, turn, tilt] of [
           ['side', 1.57, 0.1],
           ['slant', 2.45, 0.16],
@@ -356,9 +439,38 @@ export const SCRIPTS = {
       await shoot('mark');
     },
   },
-  gate: {
+  sharkScenes: {
     async play(page, shoot) {
-      await jump(page, 'play');
+      const see = (...args) => jump(page, ...args, 'shark');
+      for (const no of [0, 1, 2]) {
+        await see('play', no, 0);
+        await advance(page, 0.7, { turn: 0.3, rise: 0 });
+        await shoot(`${no + 1}`);
+      }
+      // 岩の門・船の前・船の後ろの中で、上が透けて自分が見えるか
+      for (const [label, no] of Object.entries({ arch: 0, bow: 4, stern: 5 })) {
+        await see('play', 1, 0);
+        await page.evaluate((i) => {
+          const state = window.game.state();
+          const { x, z } = state.hides[i];
+          Object.assign(state.me, { x: x - 1.2, y: 2, z, h: 0, rate: 0 });
+        }, no);
+        await advance(page, 0.5);
+        await shoot(label);
+      }
+      // 開いた門と光の道、暗い海での「！」
+      await see('play', 0, 0);
+      await page.evaluate(() => Object.assign(window.game.state(), { open: true, got: 8 }));
+      await advance(page, 1);
+      await shoot('path');
+      await see('intro', 2, 0);
+      await advance(page, 0.4);
+      await shoot('mark');
+    },
+  },
+  gate: {
+    play: onEveryStage(async (page, shoot, _complain, stage) => {
+      await jump(page, 'play', 0, 0, stage);
       await advance(page, 0.1);
       await shoot('0');
       await feed(page, 4);
@@ -371,10 +483,10 @@ export const SCRIPTS = {
       await place(page, { x: 3, z: 1, h: 0, rate: 0 });
       await advance(page, 1.2);
       await shoot('8');
-    },
+    }),
   },
   rescue: {
-    play: onBothStages(async (page, shoot, _complain, stage) => {
+    play: onEveryStage(async (page, shoot, _complain, stage) => {
       await jump(page, 'intro', 1, 0, stage);
       for (const [label, seconds] of Object.entries({ a: 0.7, b: 0.9, c: 1, d: 1 })) {
         await advance(page, seconds);
@@ -383,7 +495,7 @@ export const SCRIPTS = {
     }),
   },
   scare: {
-    play: onBothStages(async (page, shoot, _complain, stage) => {
+    play: onEveryStage(async (page, shoot, _complain, stage) => {
       await jump(page, 'intro', 2, 0, stage);
       await advance(page, 0.4);
       await shoot('seen');
@@ -393,25 +505,28 @@ export const SCRIPTS = {
   },
   hidden: {
     // 隠れると自分が透け、追っていた敵が「？」を出すか
-    play: onBothStages(async (page, shoot, complain, stage) => {
-      await jump(page, 'play', 1, 0, stage);
-      await page.evaluate(() => {
-        const state = window.game.state();
-        const { x, z } = state.hides[0];
-        Object.assign(state.me, { x: x - 0.5, z });
-        Object.assign(state.foes[0], { x: x + 4.5, y: 2, z, h: Math.PI, mode: 'chase', left: 4 });
-      });
-      await advance(page, 0.3);
-      await shoot();
-      const { hidden, lost } = await page.evaluate(() => {
-        const state = window.game.state();
-        return { hidden: state.hidden, lost: state.foes[0].lost };
-      });
-      if (!hidden || lost <= 0) complain(`${stage}: 隠れても見失わない`);
+    play: onEveryStage(async (page, shoot, complain, stage) => {
+      for (const [label, no] of Object.entries(HIDES[stage])) {
+        await jump(page, 'play', 1, 0, stage);
+        await page.evaluate((i) => {
+          const state = window.game.state();
+          const { x, z } = state.hides[i];
+          Object.assign(state.me, { x: x - 0.5, z });
+          const foe = { x: x + 4.5, y: 2, z, h: Math.PI, mode: 'chase', left: 4 };
+          Object.assign(state.foes[0], foe);
+        }, no);
+        await advance(page, 0.3);
+        await shoot(label);
+        const { hidden, lost } = await page.evaluate(() => {
+          const state = window.game.state();
+          return { hidden: state.hidden, lost: state.foes[0].lost };
+        });
+        if (!hidden || lost <= 0) complain(`${stage} ${label}: 隠れても見失わない`);
+      }
     }),
   },
   chased: {
-    play: onBothStages(async (page, shoot, _complain, stage) => {
+    play: onEveryStage(async (page, shoot, _complain, stage) => {
       await jump(page, 'play', 1, 0, stage);
       await page.evaluate(() => {
         Object.assign(window.game.state().foes[0], { x: -6, z: 1, h: 0, mode: 'chase', left: 4 });
@@ -421,8 +536,8 @@ export const SCRIPTS = {
     }),
   },
   knock: {
-    // サメが飛ばされて消えるか。最後の 1 匹に当てた直後に門をくぐっても、続けられるか
-    async play(page, shoot, complain) {
+    // 灰色のサメやシャチが飛ばされて消えるか。最後の 1 匹に当てた直後に門をくぐっても、続けられるか
+    play: onStages(['tuna', 'shark'], async (page, shoot, complain, stage) => {
       const hit = (no) =>
         page.evaluate((i) => {
           const { me, foes } = window.game.state();
@@ -430,7 +545,7 @@ export const SCRIPTS = {
           Object.assign(foes[i], { x, y: me.y, z });
           window.game.advance(1 / 60);
         }, no);
-      await jump(page, 'play', 2, 0, 'tuna');
+      await jump(page, 'play', 2, 0, stage);
       await advance(page, 0.3);
       await hit(0);
       await shoot('0');
@@ -446,7 +561,7 @@ export const SCRIPTS = {
       if (!(await page.evaluate(() => window.game.state().open))) complain('門が開かない');
       await advance(page, 1);
       if ((await screenOf(page)) !== 'finale') complain('門をくぐれない');
-    },
+    }),
   },
   pause: {
     async play(page, shoot, complain) {
@@ -469,7 +584,7 @@ export const SCRIPTS = {
   },
   twoFingers: {
     // 1 本の指で泳いだまま、別の指でボタンを押せるか。最後の場面と止める画面でも音を消せるか
-    play: onBothStages(async (page, shoot, complain, stage) => {
+    play: onEveryStage(async (page, shoot, complain, stage) => {
       const cdp = await page.context().newCDPSession(page);
       await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 });
       const swim = { x: 150, y: 550, id: 1 };
@@ -535,9 +650,11 @@ export const SCRIPTS = {
   // 夕日へのジャンプ。終わりまで飛ばさずに見て、終わりの画面でも跳び続けるか
   jump: { play: watchJump },
   jumpWide: { width: 760, height: 390, play: watchJump },
+  awake: { play: watchAwake },
+  awakeWide: { width: 760, height: 390, play: watchAwake },
   sound: {
     // 本物の音源で、曲が鳴り、消して、また出せるか
-    play: onBothStages(async (page, shoot, complain, stage) => {
+    play: onEveryStage(async (page, shoot, complain, stage) => {
       const label = () => page.locator('.small').first().getAttribute('aria-label');
       const until = async (what, ok) => {
         for (let i = 0; i < 60; i++) {
@@ -574,7 +691,7 @@ export const SCRIPTS = {
   },
   skip: {
     // 芝居の始めに押しても飛ばず、後で押すと飛び、その指でそのまま曲がれるか
-    play: onBothStages(async (page, _shoot, complain, stage) => {
+    play: onEveryStage(async (page, _shoot, complain, stage) => {
       await jump(page, 'intro', 1, 0, stage);
       await advance(page, 0.5);
       await page.mouse.move(200, 500);
@@ -593,10 +710,11 @@ export const SCRIPTS = {
   // 数えるだけなので、早く終わるように小さい画面で行う
   memory: { width: 200, height: 390, play: checkMemory('koi') },
   memoryTuna: { width: 200, height: 390, play: checkMemory('tuna') },
+  memoryShark: { width: 200, height: 390, play: checkMemory('shark') },
   prepare: {
     width: 200,
     height: 390,
-    play: onBothStages((page, _shoot, complain, stage) => checkPrepared(page, complain, stage)),
+    play: onEveryStage((page, _shoot, complain, stage) => checkPrepared(page, complain, stage)),
   },
   prepareCut: { width: 200, height: 390, play: interruptPrepare },
   stalls: {
@@ -635,7 +753,7 @@ export const SCRIPTS = {
       await press();
       await until('select');
       await settle();
-      for (const no of [0, 1]) {
+      for (const no of STAGES.keys()) {
         await press(no);
         await until('play');
         await settle();
@@ -649,7 +767,7 @@ export const SCRIPTS = {
         await press();
         await until('end');
         await settle();
-        if (no === 0) {
+        if (no < STAGES.length - 1) {
           await press();
           await until('select');
           await settle();
@@ -657,7 +775,7 @@ export const SCRIPTS = {
       }
       const rows = await page.evaluate(() => window.game.stalls());
       console.log(rows.map((row) => row.join(' ')).join('\n'));
-      if (rows.length !== 17) complain(`切り替わり 16 と用意 1 の 17 行でなく ${rows.length}`);
+      if (rows.length !== 24) complain(`切り替わり 23 と用意 1 の 24 行でなく ${rows.length}`);
       await page.setViewportSize({ width: 390, height: 760 });
       await page.waitForTimeout(2500);
       const box = await page.locator('.fps').boundingBox();
@@ -668,7 +786,7 @@ export const SCRIPTS = {
   },
   lost: {
     // 端末に 3D の描画を取り上げられても、返ったら続きから遊べるか
-    play: onBothStages(async (page, shoot, complain, stage) => {
+    play: onEveryStage(async (page, shoot, complain, stage) => {
       await jump(page, 'play', 1, 0, stage);
       // 前のステージで途切れたとき、消えた物を片付けようとした分のエラーは読み捨てる
       await page.evaluate(() => window.game.gl.getError());
@@ -689,6 +807,35 @@ export const SCRIPTS = {
       await advance(page, 10);
       await shoot('finale');
     }),
+  },
+  backToTuna: {
+    // サメの場面 3 でやられて家へ戻り、マグロを選ぶと、マグロの決まりと敵で始まるか
+    async play(page, shoot, complain) {
+      await jump(page, 'play', 2, 0, 'shark');
+      await advance(page, 1);
+      await page.evaluate(() => Object.assign(window.game.state(), { hp: 0, over: 'lose' }));
+      await advance(page, 1.5);
+      if ((await screenOf(page)) !== 'retry') complain('やられた画面にならない');
+      await waitForMotion(page);
+      await shoot('retry');
+      await page.locator('.retry .quiet-button').click();
+      await advance(page, 1);
+      await page.locator('.select .fish').nth(STAGES.indexOf('tuna')).click();
+      await advance(page, 0.5);
+      const { stage, seconds } = await page.evaluate(() => window.game.flow());
+      if (stage !== 'tuna') complain(`マグロでなく ${stage} が始まる`);
+      if (seconds > 1) complain(`秒数が 0 からでない: ${seconds}`);
+      await passGate(page);
+      await advance(page, 4.1);
+      if ((await screenOf(page)) !== 'play') complain('場面 2 が始まらない');
+      await place(page, { x: -10, y: 2, z: 0, h: 0, rate: 0 });
+      await page.evaluate(() => {
+        const [foe] = window.game.state().foes;
+        Object.assign(foe, { x: -5, y: 2, z: 0, h: 1.2, mode: 'walk', left: 4 });
+      });
+      await advance(page, 0.2);
+      await shoot('scene2');
+    },
   },
   retryHome: {
     // やられた画面から、選ぶ画面へ戻れるか。↻ と家が、縦でも横でも重ならないか

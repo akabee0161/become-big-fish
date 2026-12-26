@@ -1,7 +1,7 @@
 import type { StageId } from './rules/types';
 
 const KEY = 'become-big-fish:save:v1';
-const STAGE_IDS: readonly StageId[] = ['koi', 'tuna'];
+const STAGE_IDS: readonly StageId[] = ['koi', 'tuna', 'shark'];
 
 /** ステージごとの、いちばん速い秒数 */
 export type Best = Partial<Record<StageId, number>>;

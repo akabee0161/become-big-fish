@@ -2,7 +2,8 @@ import { distance, flatDistance, mouthOf, mySpeed, sizeOf } from './body';
 import { WORLD, clamp, keepInside, moveForward, wrap } from './swim';
 import type { Fish, Foe, GameEvent, Rnd, Rock, SceneState } from './types';
 
-const HOMES = [
+/** 敵の家。始めの芝居に出る 1 匹目は、芝居の終わりの所から始まる */
+export const HOMES = [
   { x: 8, z: -10 },
   { x: -9, z: 9 },
   { x: 9, z: 11 },
