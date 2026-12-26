@@ -80,7 +80,7 @@ URL に `?debug` か `#debug` を付けると、左下に、切り替わりで�
 | `src/stopwatch.ts` | 画面を作る時間と、止まった時間の測定 |
 | `src/main.ts` | 組み立てとコマ送り |
 | `tools/` | 難しさの測定、撮影、曲の書き出し |
-| `docs/prototype/` `docs/prototype-tuna/` | 作る前に承認された見本 |
+| `docs/prototype/` `docs/prototype-tuna/` `docs/prototype-shark/` | 作る前に作った見本 |
 
 ## 公開
 

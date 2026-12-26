@@ -8,6 +8,7 @@ reviews:
     # 作る前に承認された見本（捨てる前提）と、書いた時点の設計・計画の記録
     - "!docs/prototype/**"
     - "!docs/prototype-tuna/**"
+    - "!docs/prototype-shark/**"
     - "!docs/superpowers/**"
     # 最初の PR が 100 ファイルの上限を超えるため外す。最初の PR をマージしたら、この行を消す
     - "!**/*.test.ts"

@@ -10,7 +10,8 @@
 段階: 設計の相談
 次にやること:
 - iPhone の Safari で本番を遊んで確かめる
-- サメのステージの見た目を見本で合わせる
+- サメの見本（`docs/prototype-shark/`）を依頼者に見てもらい、見た目と手ごたえを合わせる
+- サメの設計書と実装計画を書く
 
 ## 決まったこと
 
@@ -35,4 +36,4 @@
 - マグロの設計書: `docs/superpowers/specs/2026-12-25-tuna-stage-design.md`（承認済み）
 - コイの実装計画: `docs/superpowers/plans/2026-12-25-koi-stage.md`（完了）
 - マグロの実装計画: `docs/superpowers/plans/2026-12-25-tuna-stage.md`（承認済み。Task 10 は、iPhone の内訳を見て書き直し、承認を受けた）
-- 見本: コイは `docs/prototype/`、マグロは `docs/prototype-tuna/`（`npx vite build docs/prototype-tuna --base ./ --outDir <出力先>`）
+- 見本: コイは `docs/prototype/`、マグロは `docs/prototype-tuna/`、サメは `docs/prototype-shark/`（`npx vite build docs/prototype-shark --base ./ --outDir <出力先>`）
