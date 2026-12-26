@@ -4,12 +4,11 @@ import { makeFish } from '../models';
 import type { FishModel } from '../models';
 import { makePlace } from '../places';
 import { makeLayout } from '../places/layout';
-import type { Warmable } from '../prepare';
 import { seeded } from '../rules/rnd';
 import { fitToWindow } from './renderer';
-import { createWarmer } from './warmer';
+import { type Warmer, createWarmer } from './warmer';
 
-export interface LobbyView extends Warmable {
+export interface LobbyView extends Warmer {
   /** 題ではコイだけを下の方に、選ぶ画面では 2 匹を、それぞれのボタンの所に見せる */
   setMode(mode: 'title' | 'select'): void;
   update(dt: number): void;

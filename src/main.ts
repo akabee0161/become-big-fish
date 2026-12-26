@@ -184,7 +184,12 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
   function prepareNext(): void {
     const { scene, stage: id } = flow;
     const now = lobby;
-    lobbies.want(now ? [{ key: 'lobby', make: () => now }] : []);
+    // 描画が戻った後は、同じ景色のまま頼み直すので、始めからやり直させる
+    const again = (view: LobbyView) => {
+      view.restart();
+      return view;
+    };
+    lobbies.want(now ? [{ key: 'lobby', make: () => again(now) }] : []);
     const sceneJob = (of: StageId, no: Flow['scene']) => ({
       key: `${of} ${no}`,
       make: () => makeScene(of, no),
@@ -196,11 +201,8 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
     finales.want(isLast ? [{ key: id, make: () => makeFinale(id) }] : []);
   }
   const stepPrepare = () => preparers.some((preparer) => preparer.step());
-  let isPreparing = false;
   function prepareInFrame(): void {
-    const wasPreparing = isPreparing;
-    isPreparing = stopwatch.time('shader', stepPrepare);
-    if (isPreparing || wasPreparing) stalls.prepared(labelOf(flow));
+    if (stopwatch.time('shader', stepPrepare)) stalls.prepared(labelOf(flow));
   }
 
   /** 場面を始める。用意した物があれば使う。やり直しでは、石や隠れ場所の位置を変えない */

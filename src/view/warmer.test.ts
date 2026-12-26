@@ -85,6 +85,19 @@ it('後から変わる背景も、初めの 1 回に描いておく', () => {
   expect(scene.background).toBe(now);
 });
 
+it('restart すると、後から変わる背景も含めて始めからやり直す', () => {
+  const { scene, renderer, camera } = setup();
+  const later = new THREE.Texture();
+  const seen: unknown[] = [];
+  renderer.render = () => void seen.push(scene.background);
+  const warmer = createWarmer(renderer, scene, camera, later);
+  warmer.touch();
+  warmer.touch();
+  warmer.restart();
+  while (warmer.touch());
+  expect(seen).toEqual([later, null, later, null, null]);
+});
+
 it('描いた後は、見え方の設定を元に戻す', () => {
   const { scene, renderer, camera, hidden } = setup();
   const look = () => {

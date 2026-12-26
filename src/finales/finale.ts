@@ -1,12 +1,10 @@
 import type { EffectId } from '../audio/songs';
-import type { Warmable } from '../prepare';
+import type { Warmer } from '../view/warmer';
 
 /** 段階の最後の、見るだけの場面 */
-export interface Finale extends Warmable {
+export interface Finale extends Warmer {
   /** flash は画面を白くする強さ（0〜1）。ended の後も、呼べば景色は動き続ける */
   update(dt: number): { flash: number; ended: boolean };
-  /** 後から出る物も含めて、全部のシェーダーを今すぐ作る */
-  compile(): void;
   render(): void;
   resize(): void;
   /** 最後まで飛ばす */

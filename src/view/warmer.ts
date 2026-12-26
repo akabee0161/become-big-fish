@@ -1,6 +1,13 @@
 import * as THREE from 'three';
 import type { Warmable } from '../prepare';
 
+export interface Warmer extends Warmable {
+  /** 後から出る物も含めて、全部のシェーダーを今すぐまとめて作る。用意が間に合わなかったときに使う */
+  compile(): void;
+  /** 始めからやり直す。描画が途切れて、シェーダーが消えた後に使う */
+  restart(): void;
+}
+
 /** 試しに描く間だけ使う、見える物を分けるための番号 */
 const TOUCH_LAYER = 31;
 
@@ -36,7 +43,7 @@ export function createWarmer(
   scene: THREE.Scene,
   camera: THREE.Camera,
   later?: THREE.Texture,
-): Warmable & { compile(): void } {
+): Warmer {
   let queue: THREE.Object3D[] | undefined;
   const parts = () => {
     queue ??= partsOf(scene);
@@ -93,9 +100,12 @@ export function createWarmer(
   }
 
   return {
-    /** 用意が間に合わなかったときに、全部のシェーダーをまとめて作る */
     compile() {
       if (canDraw()) renderer.compile(scene, camera);
+    },
+    restart() {
+      queue = undefined;
+      background = later;
     },
     async warm() {
       const [part] = parts();

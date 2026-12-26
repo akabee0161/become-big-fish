@@ -52,6 +52,15 @@ const loseNow = async (page) => {
   await advance(page, 0.2);
 };
 
+/** ボタンが現れる動きなど、終わりのある動きを全部待つ */
+const waitForMotion = (page) =>
+  page.evaluate(async () => {
+    const moves = document.getAnimations().filter(({ effect }) => {
+      return effect.getComputedTiming().endTime !== Number.POSITIVE_INFINITY;
+    });
+    await Promise.allSettled(moves.map(({ finished }) => finished));
+  });
+
 /** 見えているボタンが、画面に収まり、48px 以上あるか */
 const checkButton = async (page, complain, label) => {
   const { width, height } = page.viewportSize();
@@ -72,7 +81,7 @@ async function playThrough(page, shoot, complain, stage) {
   const press = () => page.locator('.panel button').first().click();
   const see = async (label, seconds) => {
     await advance(page, seconds);
-    await page.waitForTimeout(1400); // ボタンが現れる動きを待つ
+    await waitForMotion(page);
     await checkButton(page, complain, label);
     await shoot(label);
   };
@@ -211,11 +220,23 @@ const interruptPrepare = async (page, shoot, complain) => {
   const home = async () => {
     await jump(page, 'select');
     await advance(page, 0.1);
-    return page.evaluate(() => window.game.info.memory.geometries);
+    return page.evaluate(() => {
+      const { geometries, textures } = window.game.info.memory;
+      return `形 ${geometries}・絵 ${textures}`;
+    });
   };
-  // 絵の背景を敷く板は、滝を 1 回描くと残り続けるので、先に描いてから数える
-  await jump(page, 'finale');
-  await advance(page, 0.1);
+  // 使い回す絵と背景の板は、1 回描くと残り続けるので、全部の場面を先に描いてから数える
+  for (const stage of ['koi', 'tuna']) {
+    for (const [screen, no] of [
+      ['play', 0],
+      ['play', 1],
+      ['play', 2],
+      ['finale', 0],
+    ]) {
+      await jump(page, screen, no, 0, stage);
+      await advance(page, 0.1);
+    }
+  }
   const first = await home();
   const expectScreen = async (name) => {
     const now = await screenOf(page);
@@ -242,15 +263,21 @@ const interruptPrepare = async (page, shoot, complain) => {
     await expectScreen('finale');
   }
   const last = await home();
-  if (first !== last) complain(`作りかけの形が残る: ${first} → ${last}`);
-  await jump(page, 'play', 0, 0, 'tuna');
-  await prepare(page, 5);
+  if (first !== last) complain(`作りかけの物が残る: ${first} → ${last}`);
+  await prepare(page);
   await changeContext(page, 'lose');
   await changeContext(page, 'restore');
   await page.evaluate(() => window.game.pause());
-  await page.evaluate(() => window.game.gl.getError());
+  // 選ぶ画面のまま途切れて戻っても、マグロまで用意し直すか
+  await jump(page, 'title');
   await prepare(page);
+  const before = await programs(page);
+  await jump(page, 'select');
+  await advance(page, 1);
+  if ((await programs(page)) !== before) complain('戻った後に、選ぶ画面でシェーダーを作る');
   await jump(page, 'play', 1, 0, 'tuna');
+  // 途切れる前に作った物を片付けた分のエラーは読み捨てる
+  await page.evaluate(() => window.game.gl.getError());
   await advance(page, 1);
   await shoot('restored');
   const error = await page.evaluate(() => window.game.gl.getError());
@@ -674,7 +701,7 @@ export const SCRIPTS = {
         await jump(page, 'play', 1);
         await loseNow(page);
         await advance(page, 1.5);
-        await page.waitForTimeout(1400); // ボタンが現れる動きを待つ
+        await waitForMotion(page);
         await checkButton(page, complain, label);
         const again = await page.locator('.retry .round').first().boundingBox();
         const home = await page.locator('.retry .quiet-button').boundingBox();

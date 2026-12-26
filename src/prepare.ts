@@ -9,7 +9,7 @@ export interface Warmable {
 export interface Preparer<T> {
   /** 要る物の一覧。外れた物は片付ける。同じ key は 2 度作らない */
   want(jobs: readonly { key: string; make: () => T }[]): void;
-  /** 仕事を 1 つだけ進める。まだ残っていれば true */
+  /** 仕事を 1 つだけ進める。することがなければ false */
   step(): boolean;
   /** 作ってあれば渡し、あとは手を出さない。まだなら undefined */
   take(key: string): T | undefined;
@@ -67,7 +67,7 @@ export function createPreparer<T extends Warmable>(discard: (value: T) => void):
         giveUp(error);
         job.state = 'done';
       }
-      return jobs.some(({ state }) => state !== 'done');
+      return true;
     },
     take(key) {
       const job = jobs.find((one) => one.key === key);

@@ -75,6 +75,8 @@ it('step 1 回で進むのは 1 つだけ。作る → 部品ごとに、warm �
   await b.finish();
   preparer.step();
   await b.finish();
+  // 最後の部品を描いた回も「仕事をした」とし、同じコマで次の物へ進ませない
+  expect(preparer.step()).toBe(true);
   expect(preparer.step()).toBe(false);
   expect(log.slice(6)).toEqual(['b warm', 'b touch', 'b warm', 'b touch']);
 });

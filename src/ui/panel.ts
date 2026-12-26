@@ -22,11 +22,20 @@ export const clock = (seconds: number) =>
 /**
  * ボタンが押されたら press を呼ぶ。
  * ほかの指で泳いでいる間は、ブラウザが click を出さないので、指を離したことで判断する。
+ * 触れ始めもこのボタンだった指だけを数える。前の画面から残った指では動かない。
  * click は、キーボードで押したとき（detail が 0）だけ使う
  */
 export function onPress(button: Element | null, press: () => void): void {
+  const fingers = new Set<number>();
+  button?.addEventListener('pointerdown', (event) => {
+    fingers.add((event as PointerEvent).pointerId);
+  });
+  button?.addEventListener('pointercancel', (event) => {
+    fingers.delete((event as PointerEvent).pointerId);
+  });
   button?.addEventListener('pointerup', (event) => {
-    const { button: which, clientX: x, clientY: y } = event as PointerEvent;
+    const { button: which, clientX: x, clientY: y, pointerId } = event as PointerEvent;
+    if (!fingers.delete(pointerId)) return;
     const { left, right, top, bottom } = button.getBoundingClientRect();
     if (which === 0 && x >= left && x <= right && y >= top && y <= bottom) press();
   });

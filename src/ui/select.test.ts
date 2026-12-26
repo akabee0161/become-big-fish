@@ -5,9 +5,10 @@ import type { StageId } from '../rules/types';
 import { createSelect } from './select';
 
 const buttonsOf = (root: HTMLElement) => [...root.querySelectorAll('button')];
-/** 指を離す。jsdom では、どのボタンも 0 の位置にある */
-const release = (button: HTMLElement | undefined, pointerId: number) =>
-  button?.dispatchEvent(new PointerEvent('pointerup', { pointerId, clientX: 0, clientY: 0 }));
+/** 指で触れる・離す。jsdom では、どのボタンも 0 の位置にある */
+const finger = (type: string) => (button: HTMLElement | undefined, pointerId: number) =>
+  button?.dispatchEvent(new PointerEvent(type, { pointerId, clientX: 0, clientY: 0 }));
+const [touch, release] = [finger('pointerdown'), finger('pointerup')];
 
 it('ボタンは「コイで あそぶ」「マグロで あそぶ」の順に 2 つ', () => {
   const labels = buttonsOf(createSelect({}, vi.fn())).map((b) => b.getAttribute('aria-label'));
@@ -35,6 +36,8 @@ it('両方のボタンを続けて押しても、始まるのは先に離した�
     flow = advance(flow, { type: 'pick', stage });
   };
   const [koi, tuna] = buttonsOf(createSelect({}, onPick));
+  touch(koi, 1);
+  touch(tuna, 2);
   release(tuna, 2);
   release(koi, 1);
   expect(flow).toMatchObject({ screen: 'play', stage: 'tuna', scene: 0 });
