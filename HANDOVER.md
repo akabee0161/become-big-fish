@@ -7,11 +7,11 @@
 2. マグロのステージ（完了）
 3. サメのステージ ← 今ここ
 4. 公開と ankardo への掲載（完了）
-段階: 設計の相談
+段階: 実装計画
 次にやること:
 - iPhone の Safari で本番を遊んで確かめる
-- サメの設計書を依頼者に確認してもらう
-- サメの実装計画を書く
+- サメの実装計画を依頼者に確認してもらい、実装の進め方を決める
+- 計画の Task 1 から実装する（区切り 1 で iPhone の速さを見てもらう）
 
 ## 決まったこと
 
@@ -34,7 +34,8 @@
 
 - 設計書: `docs/superpowers/specs/2026-12-25-become-big-fish-design.md`（承認済み）
 - マグロの設計書: `docs/superpowers/specs/2026-12-25-tuna-stage-design.md`（承認済み）
-- サメの設計書: `docs/superpowers/specs/2026-12-26-shark-stage-design.md`（確認待ち）
+- サメの設計書: `docs/superpowers/specs/2026-12-26-shark-stage-design.md`（承認済み）
+- サメの実装計画: `docs/superpowers/plans/2026-12-26-shark-stage.md`（確認待ち）
 - コイの実装計画: `docs/superpowers/plans/2026-12-25-koi-stage.md`（完了）
 - マグロの実装計画: `docs/superpowers/plans/2026-12-25-tuna-stage.md`（承認済み。Task 10 は、iPhone の内訳を見て書き直し、承認を受けた）
 - 見本: コイは `docs/prototype/`、マグロは `docs/prototype-tuna/`、サメは `docs/prototype-shark/`（`npx vite build docs/prototype-shark --base ./ --outDir <出力先>`）
