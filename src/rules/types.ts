@@ -68,7 +68,17 @@ export interface SceneConfig {
 }
 
 export type StageId = 'koi' | 'tuna';
-export type FishId = 'white-koi' | 'red-koi' | 'tuna' | 'gold-tuna' | 'shark';
+/** shark は、マグロのステージの敵の灰色のサメ */
+export type FishId =
+  | 'white-koi'
+  | 'red-koi'
+  | 'tuna'
+  | 'gold-tuna'
+  | 'shark'
+  | 'kid-shark'
+  | 'big-shark'
+  | 'orca'
+  | 'megalodon';
 
 export interface StageConfig {
   id: StageId;

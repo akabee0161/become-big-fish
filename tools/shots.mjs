@@ -13,6 +13,18 @@ const onBothStages = (play) => async (page, shoot, complain) => {
   }
 };
 
+const FISH = [
+  'white-koi',
+  'red-koi',
+  'tuna',
+  'gold-tuna',
+  'shark',
+  'kid-shark',
+  'big-shark',
+  'orca',
+  'megalodon',
+];
+
 const screenOf = (page) => page.evaluate(() => window.game.flow().screen);
 
 /** 口の先にエサを置いて、count 個食べさせる */
@@ -324,10 +336,10 @@ export const SCRIPTS = {
     },
   },
   fish: {
-    // 5 種類の魚を、横・斜め・上から見る
+    // 全部の魚を、横・斜め・上から見る
     async play(page, shoot) {
       await page.addStyleTag({ content: '.panel { display: none }' });
-      for (const id of ['white-koi', 'red-koi', 'tuna', 'gold-tuna', 'shark']) {
+      for (const id of FISH) {
         for (const [label, turn, tilt] of [
           ['side', 1.57, 0.1],
           ['slant', 2.45, 0.16],

@@ -5,6 +5,9 @@ import { type BendUniforms, bendAngle, bendAt, bendUniforms, bendable } from './
 import { type FishModel, ball, painted, placed } from './koi';
 import { NOSE, type Ring, ringAt, sheet, tube } from './koi-shape';
 
+/** 背（0）から腹（1）への色 */
+export type Rows = readonly (readonly [at: number, color: string])[];
+
 /** 沖の魚の体つき。tail は尾の付け根の x、stiff は体の硬さ */
 export interface BodyPlan {
   rings: readonly Ring[];
@@ -45,7 +48,7 @@ export const colored = (geometry: THREE.BufferGeometry, color: string) =>
 /** 鼻先からの割合 → x */
 export const along = (plan: BodyPlan, at: number) => NOSE + (plan.tail - NOSE) * at;
 
-function bodyShape(plan: BodyPlan): THREE.BufferGeometry {
+export function bodyShape(plan: BodyPlan): THREE.BufferGeometry {
   const last = plan.rings.at(-1)?.[0] ?? 1;
   return tube(54, last, (at, up, side) => [
     along(plan, at),
@@ -140,7 +143,8 @@ function makeMaterials({ skin, glow }: SeaFishParts) {
   };
 }
 
-function bendingMesh(
+/** 泳ぎの波と影が付く部品 */
+export function bendingMesh(
   geometry: THREE.BufferGeometry,
   material: THREE.Material,
   depth: THREE.Material,
@@ -216,7 +220,7 @@ export function shadeRows(
   g: CanvasRenderingContext2D,
   width: number,
   height: number,
-  rows: readonly (readonly [at: number, color: string])[],
+  rows: Rows,
 ): void {
   const shade = g.createLinearGradient(0, 0, 0, height);
   for (const [at, color] of rows) shade.addColorStop(at, color);

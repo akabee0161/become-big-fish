@@ -60,12 +60,17 @@ const SEA_LOOK: MyLook = {
   amp: 0.2,
   hidden: 0.5,
 };
+const BLUE_SHARK_LOOK: MyLook = { ...SEA_LOOK, beats: 1.5 };
 const LOOKS: Record<FishId, MyLook> = {
   'white-koi': KOI_LOOK,
   'red-koi': KOI_LOOK,
   tuna: SEA_LOOK,
   'gold-tuna': SEA_LOOK,
   shark: SEA_LOOK,
+  'kid-shark': BLUE_SHARK_LOOK,
+  'big-shark': BLUE_SHARK_LOOK,
+  orca: SEA_LOOK,
+  megalodon: SEA_LOOK,
 };
 
 /** 芝居の位置を、泳ぐ物の形にそろえる */

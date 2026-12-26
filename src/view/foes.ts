@@ -53,6 +53,10 @@ const LOOKS: Record<FishId, FoeLook> = {
   tuna: SEA_LOOK,
   'gold-tuna': SEA_LOOK,
   shark: SEA_LOOK,
+  'kid-shark': SEA_LOOK,
+  'big-shark': SEA_LOOK,
+  orca: { ...SEA_LOOK, scale: [1.06, 1.06, 1.06] },
+  megalodon: SEA_LOOK,
 };
 
 /** 敵の見た目の大きさ。hunt では、自分より小さく見せる */
