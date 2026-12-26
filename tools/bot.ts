@@ -12,12 +12,21 @@ import type { Rnd, SceneConfig, SceneState, StageConfig, StageId, Want } from '.
 import { STAGES } from '../src/stages';
 
 const DT = 1 / 30;
+const ARGS = process.argv.slice(2);
 /** 場面と遊び方ごとの回数。`npm run bot -- 400 tuna` のように、回数とステージを選べる */
-const PLAYS =
-  process.argv
-    .slice(2)
-    .map((arg) => Math.trunc(Number(arg)))
-    .find((count) => count >= 1) ?? 40;
+const PLAYS = ARGS.map((arg) => Math.trunc(Number(arg))).find((count) => count >= 1) ?? 40;
+/** `scene=2` のように、名前を付けて渡した数。無ければ undefined */
+function numberOf(name: string): number | undefined {
+  const text = ARGS.find((arg) => arg.startsWith(`${name}=`))?.slice(name.length + 1);
+  if (text === undefined) return undefined;
+  if (!/^[1-9]\d*$/.test(text))
+    throw new Error(`${name}= には 1 以上の整数を書いてください: ${text}`);
+  return Number(text);
+}
+/** 測る場面。省くと 3 つとも */
+const SCENE = numberOf('scene');
+/** 乱数の種。省くと場面の番号 */
+const SEED = numberOf('seed');
 const THINK_SECONDS = 0.5;
 const LIMIT_SECONDS = 400;
 
@@ -119,8 +128,9 @@ function printTable({ scenes, pace }: StageConfig): void {
   );
   console.log('|---|---|---|---|---|---|---|---|');
   scenes.forEach((config, index) => {
+    if (SCENE !== undefined && SCENE !== index + 1) return;
     for (const style of ['run', 'ignore'] as const) {
-      const rnd = seeded(index + 1);
+      const rnd = seeded(SEED ?? index + 1);
       const results = Array.from({ length: PLAYS }, () => play(config, pace, style, rnd));
       const seconds = results.map((r) => r.seconds);
       const bites = results.map((r) => r.bites);
@@ -139,10 +149,12 @@ function printTable({ scenes, pace }: StageConfig): void {
   });
 }
 
-const wanted = process.argv.slice(2).find((arg) => arg in STAGES) as StageId | undefined;
+const wanted = ARGS.find((arg) => arg in STAGES) as StageId | undefined;
 if (wanted) printTable(STAGES[wanted]);
 else {
   printTable(STAGES.koi);
-  console.log(`\n${STAGES.tuna.name}\n`);
-  printTable(STAGES.tuna);
+  for (const stage of [STAGES.tuna, STAGES.shark]) {
+    console.log(`\n${stage.name}\n`);
+    printTable(stage);
+  }
 }

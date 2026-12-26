@@ -14,6 +14,10 @@ const MAKERS: Record<PlaceId, (layout: Layout, rnd: Rnd) => PlaceView> = {
   'morning-sea': makeSea('morning'),
   'day-sea': makeSea('day'),
   'evening-sea': makeSea('evening'),
+  // 深い海の景色ができるまでのつなぎ
+  valley: makeSea('day'),
+  wreck: makeSea('day'),
+  abyss: makeSea('day'),
 };
 
 export function makePlace(id: PlaceId, layout: Layout, rnd: Rnd): PlaceView {

@@ -5,6 +5,7 @@ const tuning: FoeTuning = { warn: 0.7, chase: 5, rest: 2, speed: 1.0, lead: 0.8 
 const MORNING: SceneConfig = {
   kind: 'eat',
   place: 'morning-sea',
+  me: 'tuna',
   need: 8,
   food: 14,
   foes: 0,
@@ -16,6 +17,7 @@ const MORNING: SceneConfig = {
 const DAY: SceneConfig = {
   kind: 'hide',
   place: 'day-sea',
+  me: 'tuna',
   need: 10,
   food: 18,
   foes: 2,
@@ -27,6 +29,7 @@ const DAY: SceneConfig = {
 const EVENING: SceneConfig = {
   kind: 'hunt',
   place: 'evening-sea',
+  me: 'tuna',
   need: 3,
   food: 0,
   foes: 3,
@@ -40,7 +43,7 @@ export const TUNA: StageConfig = {
   id: 'tuna',
   name: 'マグロ',
   pace: 1.3,
-  fish: { me: 'tuna', foe: 'shark' },
+  foe: 'shark',
   foeExit: 'knocked',
   finale: 'jump',
   songs: { swim: 'sea', chase: 'chase', finale: 'jump' },

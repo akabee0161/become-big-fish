@@ -84,14 +84,14 @@ export function createSceneView(
   rnd: Rnd,
 ): SceneView {
   const { config, layout } = first;
-  const look = LOOKS[stage.fish.me];
+  const look = LOOKS[config.me];
   const scene = new THREE.Scene();
   const placeView = makePlace(config.place, layout, rnd);
   const { groundAt } = placeView;
   scene.background = placeView.water;
   scene.fog = new THREE.Fog(placeView.water, 15, 46);
   const follow = createFollowCamera(first.me);
-  const me = makeFish(stage.fish.me);
+  const me = makeFish(config.me);
   const foes = makeFoes(stage, first);
   const shoals = config.shoals > 0 ? makeShoals(config.shoals, rnd) : undefined;
   const food = makeFoodView(first.food.length);
@@ -108,7 +108,7 @@ export function createSceneView(
   for (const root of foes.roots) scene.add(root);
   if (shoals) scene.add(shoals.mesh);
   /** 助ける芝居で追われる小さな仲間 */
-  const prey = config.kind === 'hide' ? makeFish(stage.fish.me) : undefined;
+  const prey = config.kind === 'hide' ? makeFish(config.me) : undefined;
   if (prey) {
     prey.root.scale.setScalar(PREY_SIZE);
     scene.add(prey.root);

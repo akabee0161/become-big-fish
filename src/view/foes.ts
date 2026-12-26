@@ -85,12 +85,12 @@ interface FoeView {
 }
 
 /** 場面にいる敵の描画。泳ぐ・泳ぎ去る・飛ばされる */
-export function makeFoes({ fish, foeExit }: StageConfig, first: SceneState) {
-  const look = LOOKS[fish.foe];
+export function makeFoes({ foe: id, foeExit }: StageConfig, first: SceneState) {
+  const look = LOOKS[id];
   const size = sizeIn(first);
   const willFade = first.config.kind === 'hunt' && foeExit === 'knocked';
   const views = first.foes.map((_, i): FoeView => {
-    const model = makeFish(fish.foe);
+    const model = makeFish(id);
     model.root.scale.set(...look.scale).multiplyScalar(size);
     // 始めから透ける材質にしておき、当たった瞬間にシェーダーを作り直さない
     if (willFade) model.setOpacity(1);
