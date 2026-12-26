@@ -137,6 +137,10 @@ export const bowWidth = (out: number): number =>
 /** 後ろ側の横腹までの幅 */
 export const sternWidth = (out: number): number => SHIP.wide * (1 - 0.18 * out ** 2);
 
+/** ふちの持ち上がり。どちらの半分も、先ほど高い */
+export const bowLift = (out: number): number => 0.9 * out ** 2;
+export const sternLift = (out: number): number => 0.5 * out ** 2;
+
 /** 船の中での位置 → 海での位置 */
 export function shipToWorld(x: number, z: number): { x: number; z: number } {
   const [c, s] = [Math.cos(SHIP.turn), Math.sin(SHIP.turn)];
@@ -160,14 +164,13 @@ function wreckHits(): Rock[] {
   );
   const planks = SHIP_SIDES.flatMap((along) => {
     const out = (along - SHIP.bow + SHIP.half) / (SHIP.half * 2);
-    const [bow, stern] = [bowWidth(out) + SHIP_SIDE.out, sternWidth(out) + SHIP_SIDE.out];
-    const spots = [
-      shipToWorld(along, bow),
-      shipToWorld(along, -bow),
-      shipToWorld(-along, stern),
-      shipToWorld(-along, -stern),
-    ];
-    return spots.map(({ x, z }) => [x, SHIP_SIDE.y, z, SHIP_SIDE.r] as const);
+    // ふちが高い所ほど玉を大きくし、その半分だけ外へずらす。真ん中を上げると、下へもぐり込めてしまう
+    const half = (sign: number, width: number, lift: number) =>
+      [1, -1].map((side) => {
+        const { x, z } = shipToWorld(sign * along, side * (width + SHIP_SIDE.out + lift / 2));
+        return [x, SHIP_SIDE.y, z, SHIP_SIDE.r + lift] as const;
+      });
+    return [...half(1, bowWidth(out), bowLift(out)), ...half(-1, sternWidth(out), sternLift(out))];
   });
   return [...pillars, ...planks];
 }

@@ -7,10 +7,12 @@ import {
   ARCHES,
   LOG,
   SHIP,
+  bowLift,
   bowWidth,
   makeLayout,
   rocksToDraw,
   shipToWorld,
+  sternLift,
   sternWidth,
 } from './layout';
 
@@ -164,7 +166,9 @@ describe('沈没船', () => {
     /** 割れ目の端と、とがったへさきの先は、丸みに沿って回り込むので除く */
     const ALONGS = Array.from({ length: 9 }, (_, i) => 3 + i * 0.4);
     const SPOTS = [...ALONGS, ...ALONGS.map((along) => -along)].flatMap((along) =>
-      [1, -1].flatMap((side) => [WORLD.low, 1, 1.25, 1.5].map((y) => ({ along, side, y }))),
+      [1, -1].flatMap((side) =>
+        [WORLD.low, 1, 1.25, 1.5, 2, 2.25].map((y) => ({ along, side, y })),
+      ),
     );
 
     it('横からまっすぐ当たると、板をすり抜けず、ふちの近くまで上がってから中へ入る', () => {
@@ -175,10 +179,11 @@ describe('沈没船', () => {
           swim(fish, null, planks, 1 / 60, 3.4, 0.45);
           const { x, z } = inShip(fish);
           const out = (Math.abs(x) - SHIP.bow + SHIP.half) / (SHIP.half * 2);
+          const lift = x > 0 ? bowLift(out) : sternLift(out);
           const wall = x > 0 ? bowWidth(out) : sternWidth(out);
-          if (z * side > 0 && z * side < wall) lowest = Math.min(lowest, fish.y);
+          if (z * side > 0 && z * side < wall) lowest = Math.min(lowest, fish.y - lift);
         }
-        // ふちの高さは 2.05
+        // ふちの高さは、2.05 に持ち上がりを足した所
         expect(lowest).toBeGreaterThan(1.9);
         expect(inShip(fish).z * side).toBeLessThan(1);
       }

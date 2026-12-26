@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { colored } from '../models/sea-fish-shape';
 import type { Rnd } from '../rules/types';
 import { fadeTo } from './fade';
-import { SHIP, bowWidth, sternWidth } from './layout';
+import { SHIP, bowLift, bowWidth, sternLift, sternWidth } from './layout';
 
 const PLANK_COLORS = ['#7d6248', '#6a5340', '#5c5a46', '#8a7052', '#4f5f50'] as const;
 const COLORS = {
@@ -37,13 +37,13 @@ interface HalfShip {
 const BOW: HalfShip = {
   widthAt: bowWidth,
   xAt: (out) => SHIP.bow + (out * 2 - 1) * SHIP.half,
-  liftAt: (out) => 0.9 * out ** 2,
+  liftAt: bowLift,
   yawAt: (out) => Math.atan2(bowWidth(out - 0.08) - bowWidth(out + 0.08), 0.32 * SHIP.half),
 };
 const STERN: HalfShip = {
   widthAt: sternWidth,
   xAt: (out) => SHIP.stern - (out * 2 - 1) * SHIP.half,
-  liftAt: (out) => 0.5 * out ** 2,
+  liftAt: sternLift,
   yawAt: () => 0,
 };
 
