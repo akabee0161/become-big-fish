@@ -169,7 +169,7 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
 
   const scenes = createPreparer<ReadyScene>(({ view }) => view.dispose());
   const finales = createPreparer<Finale>((ready) => ready.dispose());
-  /** 題と選ぶ画面は使っている最中なので、片付けない。後から出るマグロのシェーダーだけを用意する */
+  /** 題と選ぶ画面は使っている最中なので、片付けない。後から出るマグロとサメのシェーダーだけを用意する */
   const lobbies = createPreparer<LobbyView>(() => {});
   const preparers = [lobbies, scenes, finales];
 
@@ -187,7 +187,7 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
       key: `${of} ${no}`,
       make: () => makeScene(of, no),
     });
-    if (now) scenes.want([sceneJob('koi', 0), sceneJob('tuna', 0)]);
+    if (now) scenes.want([sceneJob('koi', 0), sceneJob('tuna', 0), sceneJob('shark', 0)]);
     else if (playing && scene !== 2) scenes.want([sceneJob(id, scene === 0 ? 1 : 2)]);
     else scenes.want([]);
     const isLast = playing && scene === 2;
