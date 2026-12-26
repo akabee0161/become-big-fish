@@ -18,8 +18,8 @@ const { lerp, smoothstep } = THREE.MathUtils;
 /** 骨をくぐってメガロドンに変わる時刻と、終わる時刻 */
 export const AWAKE_TIMES = { flash: 4.6, end: 14 } as const;
 const { flash: FLASH, end: END } = AWAKE_TIMES;
-/** 口が開き始め、ほえる時刻 */
-const ROAR_AT = 5.7;
+/** ほえる時刻。開き始めた口が、大きく開くところ */
+export const ROAR_AT = 5.9;
 /** 骨が光り始め、カメラがサメの真後ろへ寄り始める時刻 */
 const NEAR = 1.6;
 /** メガロドンの大きさ。変わった瞬間と、大きくなった後 */

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { FALLS_TIMES } from '../finales/koi-falls';
-import { AWAKE_TIMES } from '../finales/megalodon';
+import { AWAKE_TIMES, ROAR_AT } from '../finales/megalodon';
 import { JUMP_TIMES } from '../finales/tuna-jump';
+import { SE_VOICES } from '../mml-fm-audio/packages/engine/src/voicePool.ts';
 import { bundledVoices } from '../mml-fm-audio/packages/runtime/src/voices.ts';
 import { parseMml, tickToSeconds } from '../mml-fm-audio/packages/sequencer/src/index.ts';
 import { EFFECTS, SONGS } from './songs';
@@ -74,6 +75,19 @@ describe('曲と効果音', () => {
     const { tempos, length } = parseMml(EFFECTS.roar);
     expect(length).toBeGreaterThan(0);
     expect(tickToSeconds(tempos, length)).toBeLessThanOrEqual(2);
+  });
+  it('roar を足しても、鳴っている dragon の和音と合わせて、同時に鳴らせる音の数に収まる', () => {
+    const [dragon, roar] = [parseMml(EFFECTS.dragon), parseMml(EFFECTS.roar)];
+    // 太鼓は 1 打ごとに 1 音を使い、前の音を次々に止めてしまう
+    expect(roar.tracks.map(({ name }) => name).filter((name) => name.startsWith('R'))).toEqual([]);
+    const since = ROAR_AT - AWAKE_TIMES.flash;
+    const held = dragon.tracks
+      .filter(({ name }) => !name.startsWith('R'))
+      .flatMap(({ events }) => events)
+      .filter((event) => event.type === 'note')
+      .filter(({ tick, gate }) => tickToSeconds(dragon.tempos, tick + gate) > since);
+    expect(held.length).toBeGreaterThanOrEqual(2);
+    expect(held.length + roar.tracks.length).toBeLessThanOrEqual(SE_VOICES);
   });
   it.each(['bump', 'splash'] as const)('%s は 1 秒以内', (id) => {
     const { tempos, length } = parseMml(EFFECTS[id]);

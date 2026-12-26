@@ -107,9 +107,9 @@ export function deepGroundHeight(x: number, z: number): number {
 
 /** 沈没船の海の、岩の門。1 つ目には、始めの芝居で子どもが逃げ込む */
 export const ARCHES: readonly { x: number; z: number; turn: number }[] = [
+  { x: -7.5, z: -7, turn: 1.1 },
   { x: -6, z: 6.5, turn: 0.4 },
   { x: 5.5, z: 8.5, turn: -0.5 },
-  { x: -7.5, z: -7, turn: 1.1 },
   { x: 11.5, z: 11, turn: 0.2 },
 ];
 /** 沈没船。bow・stern は、割れた前半分と後ろ半分の真ん中の、船の中での x。half は半分の長さの半分、wide は幅の半分 */
@@ -122,10 +122,20 @@ export const SHIP: {
   half: number;
   wide: number;
 } = { x: 7.5, z: -7.2, turn: 0.22, bow: 4.6, stern: -4.6, half: 3.3, wide: 2.35 };
-/** 船の横腹の当たりの高さ。魚のいちばん低い位置（WORLD.low）より下に置き、当たった魚が上へ抜けられるようにする */
-const SHIP_SIDE_HEIGHT = 0.7;
-/** 船の横腹に並べる当たりの、船の中での x。真ん中は割れ目なので空ける */
-const SHIP_SIDES = [-7, -5.6, -4.2, -2.8, 2.8, 4.2, 5.6, 7] as const;
+/**
+ * 船の横腹の当たり。真ん中を魚のいちばん低い位置（WORLD.low）より下に置き、半径をふちの近くまでとる。
+ * まっすぐ当たった魚は、丸みに沿って上がり、ふちを越えていく（平らな壁だと、押し付いたまま動けなくなる）。
+ * out は、中を広く残すために外へずらす長さ
+ */
+const SHIP_SIDE = { y: 0.7, r: 0.9, out: 0.2 } as const;
+/** 船の横腹に並べる当たりの、船の真ん中からの距離。間を詰めて、くぼみをなくす。真ん中は割れ目なので空ける */
+const SHIP_SIDES = [2.8, 3.5, 4.2, 4.9, 5.6, 6.3, 7] as const;
+
+/** へさき側の横腹までの幅。out は、割れ目（0）から先（1）への割合。先は細く、とがる */
+export const bowWidth = (out: number): number =>
+  SHIP.wide * Math.sqrt(Math.max(0.02, 1 - out ** 3));
+/** 後ろ側の横腹までの幅 */
+export const sternWidth = (out: number): number => SHIP.wide * (1 - 0.18 * out ** 2);
 
 /** 船の中での位置 → 海での位置 */
 export function shipToWorld(x: number, z: number): { x: number; z: number } {
@@ -148,12 +158,17 @@ function wreckHits(): Rock[] {
       (side) => [x + Math.sin(turn) * side, 1, z + Math.cos(turn) * side, 0.85] as const,
     ),
   );
-  const planks = SHIP_SIDES.flatMap((along) =>
-    [SHIP.wide, -SHIP.wide].map((side) => {
-      const { x, z } = shipToWorld(along, side);
-      return [x, SHIP_SIDE_HEIGHT, z, 0.5] as const;
-    }),
-  );
+  const planks = SHIP_SIDES.flatMap((along) => {
+    const out = (along - SHIP.bow + SHIP.half) / (SHIP.half * 2);
+    const [bow, stern] = [bowWidth(out) + SHIP_SIDE.out, sternWidth(out) + SHIP_SIDE.out];
+    const spots = [
+      shipToWorld(along, bow),
+      shipToWorld(along, -bow),
+      shipToWorld(-along, stern),
+      shipToWorld(-along, -stern),
+    ];
+    return spots.map(({ x, z }) => [x, SHIP_SIDE.y, z, SHIP_SIDE.r] as const);
+  });
   return [...pillars, ...planks];
 }
 

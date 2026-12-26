@@ -82,6 +82,12 @@ it.each([
   expect(loadBest(fakeStorage(saved).open)).toEqual(best);
 });
 
+it('サメの記録だけが壊れていても、書き直すと 3 つともそろう', () => {
+  const { open } = fakeStorage('{"koi":60,"tuna":90,"shark":"x"}');
+  expect(saveBest(open, 'shark', 120)).toEqual({ koi: 60, tuna: 90, shark: 120 });
+  expect(loadBest(open)).toEqual({ koi: 60, tuna: 90, shark: 120 });
+});
+
 it('知らない名前の記録は読まない', () => {
   expect(loadBest(fakeStorage('{"whale":5}').open)).toEqual({});
 });

@@ -1,8 +1,18 @@
+import { HOMES } from '../rules/foe';
 import { RESCUE_SECONDS, rescueAt } from '../rules/intro';
 import { seeded } from '../rules/rnd';
 import { WORLD, swim } from '../rules/swim';
 import type { Hide, Rock } from '../rules/types';
-import { ARCHES, LOG, SHIP, makeLayout, rocksToDraw, shipToWorld } from './layout';
+import {
+  ARCHES,
+  LOG,
+  SHIP,
+  bowWidth,
+  makeLayout,
+  rocksToDraw,
+  shipToWorld,
+  sternWidth,
+} from './layout';
 
 describe.each(['pond', 'river', 'basin'] as const)('%s', (place) => {
   const layouts = Array.from({ length: 20 }, (_, i) => makeLayout(place, seeded(i + 1)));
@@ -108,7 +118,7 @@ describe('沈没船', () => {
 
   it('岩の門の柱と船の横腹は、当たりはあるが石としては描かない', () => {
     for (const layout of layouts) {
-      expect(layout.rocks).toHaveLength(34 + 2 + 8 + 16);
+      expect(layout.rocks).toHaveLength(34 + 2 + 8 + 28);
       for (const { x, z } of rocksToDraw(layout)) {
         for (const hide of layout.hides) {
           expect(Math.hypot(x - hide.x, z - hide.z)).toBeGreaterThan(hide.r);
@@ -138,17 +148,61 @@ describe('沈没船', () => {
     }
   });
 
-  it('いちばん低い所で船の横腹にまっすぐ当たっても、はまらずに抜けられる', () => {
-    const { rocks } = makeLayout('wreck', seeded(1));
-    const planks = rocks.slice(-16);
-    for (const along of [-6.3, -4.9, -3.5, 3.5, 4.9, 6.3]) {
-      for (const side of [1, -1]) {
-        const from = shipToWorld(along, side * (SHIP.wide + 2));
-        const h = SHIP.turn + (side * Math.PI) / 2;
-        const fish = { ...from, y: WORLD.low, h, p: 0, rate: 0 };
-        for (let i = 0; i < 60 * 4; i++) swim(fish, null, planks, 1 / 60, 3.4, 0.45);
-        expect(Math.hypot(fish.x - from.x, fish.z - from.z)).toBeGreaterThan(4);
+  describe('船の横腹', () => {
+    const planks = makeLayout('wreck', seeded(1)).rocks.slice(34 + 2 + 8);
+    /** 横腹の外から、中へ向かってまっすぐ泳ぐ魚 */
+    const heading = (along: number, side: number, y: number) => {
+      const from = shipToWorld(along, side * (SHIP.wide + 2));
+      return { ...from, y, h: SHIP.turn + (side * Math.PI) / 2, p: 0, rate: 0 };
+    };
+    /** 船の中での位置。z は、真ん中の線からのずれ */
+    const inShip = ({ x, z }: { x: number; z: number }) => {
+      const [c, s] = [Math.cos(SHIP.turn), Math.sin(SHIP.turn)];
+      const [dx, dz] = [x - SHIP.x, z - SHIP.z];
+      return { x: dx * c - dz * s, z: dx * s + dz * c };
+    };
+    /** 割れ目の端と、とがったへさきの先は、丸みに沿って回り込むので除く */
+    const ALONGS = Array.from({ length: 9 }, (_, i) => 3 + i * 0.4);
+    const SPOTS = [...ALONGS, ...ALONGS.map((along) => -along)].flatMap((along) =>
+      [1, -1].flatMap((side) => [WORLD.low, 1, 1.25, 1.5].map((y) => ({ along, side, y }))),
+    );
+
+    it('横からまっすぐ当たると、板をすり抜けず、ふちの近くまで上がってから中へ入る', () => {
+      for (const { along, side, y } of SPOTS) {
+        const fish = heading(along, side, y);
+        let lowest = Number.POSITIVE_INFINITY;
+        for (let i = 0; i < 60 * 4; i++) {
+          swim(fish, null, planks, 1 / 60, 3.4, 0.45);
+          const { x, z } = inShip(fish);
+          const out = (Math.abs(x) - SHIP.bow + SHIP.half) / (SHIP.half * 2);
+          const wall = x > 0 ? bowWidth(out) : sternWidth(out);
+          if (z * side > 0 && z * side < wall) lowest = Math.min(lowest, fish.y);
+        }
+        // ふちの高さは 2.05
+        expect(lowest).toBeGreaterThan(1.9);
+        expect(inShip(fish).z * side).toBeLessThan(1);
       }
+    });
+
+    it('割れ目からは、まっすぐ入って通り抜けられる', () => {
+      for (const y of [WORLD.low, 1.5, 2]) {
+        const fish = heading(0, 1, y);
+        for (let i = 0; i < 60 * 3; i++) swim(fish, null, planks, 1 / 60, 3.4, 0.45);
+        expect(inShip(fish).z).toBeLessThan(-SHIP.wide);
+      }
+    });
+
+    it('ふちより上からは、中へ入れる', () => {
+      const fish = heading(SHIP.bow, 1, 2.6);
+      for (let i = 0; i < 60; i++) swim(fish, null, planks, 1 / 60, 3.4, 0.45);
+      expect(Math.abs(inShip(fish).z)).toBeLessThan(1.4);
+    });
+  });
+
+  it('始めの芝居で逃げ込む門は、ほかのシャチの家から離れている', () => {
+    const [first] = ARCHES;
+    for (const home of HOMES.slice(1)) {
+      expect(Math.hypot(home.x - (first?.x ?? 0), home.z - (first?.z ?? 0))).toBeGreaterThan(8);
     }
   });
 
