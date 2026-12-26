@@ -80,6 +80,15 @@ URL に `?debug` か `#debug` を付けると、左下に、切り替わりで�
 | `tools/` | 難しさの測定、撮影、曲の書き出し |
 | `docs/prototype/` `docs/prototype-tuna/` | 作る前に承認された見本 |
 
+## 公開
+
+| ブランチ | 出る先 |
+|---|---|
+| `main` に push（PR のマージ） | 本番 `https://ankardo.com/play/become-big-fish/`（`deploy.yml`） |
+| `develop` に push（PR のマージ） | 確認用のプレビュー。ログインした人だけが開ける（`preview.yml`） |
+
+どちらも、テストとビルドが通ったときだけ、Cloudflare Workers に上がる。
+
 ## 描く量
 
 2026-12-25 に、ヘッドレスブラウザの縦画面（390×760）で測った。

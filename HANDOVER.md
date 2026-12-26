@@ -9,7 +9,9 @@
 4. 公開と ankardo への掲載 ← 今ここ
 段階: 実装（11 タスク中 11）
 次にやること:
-- 配信の設定を足し、main への PR を出す
+- main への PR をマージして、本番で確かめる
+- 本番のデプロイの成功後に develop を作り、プレビューを確かめる
+- ankardo のカタログと、作業ページのリンク集に載せる
 
 ## 決まったこと
 
@@ -24,7 +26,8 @@
 
 ## まだのこと
 
-- GitHub のリポジトリと Cloudflare の鍵は用意した。配信の設定（`wrangler.toml`・`deploy.yml`・`preview.yml`）と `develop` ブランチはまだ。手順は `ankardo` の `new-game` スキルにある
+- 配信の設定は入れた。`develop` ブランチはまだ。最初の本番デプロイが成功してから作る（先に作ると、プレビューに URL が付かない）。手順は `ankardo` の `new-game` スキルにある
+- `.coderabbit.yaml` の `!**/*.test.ts` は、最初の PR をマージしたら消す
 - 初めて開く端末での止まり方と、Android の速さ（`ISSUES.md`）
 
 ## 資料

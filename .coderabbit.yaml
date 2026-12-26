@@ -1,0 +1,15 @@
+# 組織の画面（Organization UI）の設定を引き継ぎ、ここではレビューから外すパスだけを足す。
+# inheritance が無いと、このファイルだけが使われ、画面の設定（日本語・CHILL など）が効かなくなる。
+inheritance: true
+reviews:
+  path_filters:
+    # FM 音源のコピー。本体のリポジトリで直すので、ここでは直さない
+    - "!src/mml-fm-audio/**"
+    # 作る前に承認された見本（捨てる前提）と、書いた時点の設計・計画の記録
+    - "!docs/prototype/**"
+    - "!docs/prototype-tuna/**"
+    - "!docs/superpowers/**"
+    # 最初の PR が 100 ファイルの上限を超えるため外す。最初の PR をマージしたら、この行を消す
+    - "!**/*.test.ts"
+    # CI と同じ npm で作るロックファイル（手で書かない）
+    - "!package-lock.json"

@@ -35,4 +35,8 @@
 ## 公開
 
 - 公開のパスは `/play/become-big-fish/`
+- 機能ブランチ → `develop` への PR をマージすると、確認用のプレビュー（`https://develop-ankardo-game-become-big-fish.akabee0161.workers.dev/play/become-big-fish/`、ログインが要る）が上がる。`develop` → `main` への PR をマージすると本番に出る
+- 本番に出す前の承認は付けていない。`main` へのマージが、そのまま本番のデプロイになる。マージは依頼者が行う
+- `package-lock.json` は、`node_modules` の無い場所で `npx npm@10 install --package-lock-only` で作る（CI の npm 10 と違う版で作ると、`npm ci` が止まることがある）
+- `.github/workflows/preview.yml` は ankardo の `new-game` スキルのひな形の写し。ここでは直さない
 - GitHub のリポジトリ作成・push・PR・公開は、依頼者が頼んだときだけ行う
