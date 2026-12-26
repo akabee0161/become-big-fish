@@ -89,7 +89,7 @@ export function createSceneView(
   const placeView = makePlace(config.place, layout, rnd);
   const { groundAt } = placeView;
   scene.background = placeView.water;
-  scene.fog = new THREE.Fog(placeView.water, 15, 46);
+  scene.fog = new THREE.Fog(placeView.water, placeView.fog.near, placeView.fog.far);
   const follow = createFollowCamera(first.me);
   const me = makeFish(config.me);
   const foes = makeFoes(stage, first);

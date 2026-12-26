@@ -4,6 +4,7 @@ import {
   type BodyPlan,
   type Rows,
   type SeaFishParts,
+  along,
   assemble,
   colored,
   crescent,
@@ -71,6 +72,15 @@ function skinOf(look: Look): THREE.CanvasTexture {
 const top = (geometry: THREE.BufferGeometry) => colored(geometry, COLORS.fin);
 const under = (geometry: THREE.BufferGeometry) => colored(geometry, COLORS.under);
 
+/** 小さい腹びれ。描く回数を減らすため、羽ばたかせず、体と一緒に波打つひれにまとめる */
+function bellyFins(plan: BodyPlan, geometry: THREE.BufferGeometry): THREE.BufferGeometry[] {
+  const right = geometry.rotateX(0.5).translate(along(plan, 0.62), -0.1, 0.08);
+  const left = right.clone().scale(1, 1, -1);
+  // 左右を返すと面の表と裏も返るので、頂点の順を逆にして戻す
+  left.setIndex([...(left.index?.array ?? [])].reverse());
+  return [right, left].map(under);
+}
+
 function kidParts(): Omit<SeaFishParts, 'skin'> {
   const small = { height: 0.06, sweep: 0.06 };
   return {
@@ -80,11 +90,9 @@ function kidParts(): Omit<SeaFishParts, 'skin'> {
       top(sickle(KID, 1, { from: 0.78, to: 0.83, ...small })),
       under(sickle(KID, -1, { from: 0.76, to: 0.81, ...small })),
       top(crescent(KID, { height: 0.4, back: 0.38 }, { height: 0.24, back: 0.18 }, 0.19)),
+      ...bellyFins(KID, wing(0.14, 0.1, 0.08)),
     ],
-    wings: [
-      { at: 0.35, y: -0.13, z: 0.21, tilt: 0.3, geometry: under(wing(0.33, 0.2, 0.15)) },
-      { at: 0.62, y: -0.1, z: 0.08, tilt: 0.5, geometry: under(wing(0.14, 0.1, 0.08)) },
-    ],
+    wings: [{ at: 0.35, y: -0.13, z: 0.21, tilt: 0.3, geometry: under(wing(0.33, 0.2, 0.15)) }],
     eye: { at: 0.135, y: 0.05, z: 0.207, size: 0.07, white: '#f3f7f4' },
   };
 }
@@ -98,11 +106,9 @@ function bigParts(): Omit<SeaFishParts, 'skin'> {
       top(sickle(BIG, 1, { from: 0.78, to: 0.83, ...small })),
       under(sickle(BIG, -1, { from: 0.76, to: 0.81, ...small })),
       top(crescent(BIG, { height: 0.47, back: 0.42 }, { height: 0.29, back: 0.2 }, 0.21)),
+      ...bellyFins(BIG, wing(0.16, 0.11, 0.09)),
     ],
-    wings: [
-      { at: 0.31, y: -0.1, z: 0.165, tilt: 0.28, geometry: under(wing(0.5, 0.22, 0.28)) },
-      { at: 0.62, y: -0.1, z: 0.08, tilt: 0.5, geometry: under(wing(0.16, 0.11, 0.09)) },
-    ],
+    wings: [{ at: 0.31, y: -0.1, z: 0.165, tilt: 0.28, geometry: under(wing(0.5, 0.22, 0.28)) }],
     eye: { at: 0.12, y: 0.035, z: 0.13, size: 0.034, white: '#e6eef0' },
   };
 }

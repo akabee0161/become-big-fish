@@ -2,7 +2,16 @@ import * as THREE from 'three';
 import { disposeTree } from '../graphics/dispose';
 import { softDot } from '../graphics/soft-dot';
 import type { Layout, Rnd } from '../rules/types';
-import { type PlaceView, makeFloor, makeMotes, makeRocks, makeSun, makeSurface } from './common';
+import {
+  CLEAR_WATER,
+  type PlaceView,
+  makeFloor,
+  makeMotes,
+  makeRays,
+  makeRocks,
+  makeSun,
+  makeSurface,
+} from './common';
 import { seaGroundHeight } from './layout';
 
 const LOOKS = {
@@ -28,35 +37,7 @@ const LOOKS = {
     rocks: ['#6e5664', '#5a4a5c', '#806270'],
   },
 } as const;
-const RAYS = 14;
-
-/** 水面から差しこむ光の筋 */
-function makeRays(color: string, rnd: Rnd) {
-  const material = new THREE.MeshBasicMaterial({
-    map: softDot(),
-    color,
-    transparent: true,
-    blending: THREE.AdditiveBlending,
-    side: THREE.DoubleSide,
-    depthWrite: false,
-    fog: false,
-  });
-  const shape = new THREE.PlaneGeometry(2.6, 13).rotateZ(0.25);
-  const mesh = new THREE.InstancedMesh(shape, material, RAYS);
-  const matrix = new THREE.Matrix4();
-  for (let i = 0; i < RAYS; i++) {
-    const angle = rnd() * Math.PI * 2;
-    const far = 6 + rnd() * 15;
-    matrix.makeRotationY(rnd() * 3).setPosition(Math.cos(angle) * far, 3.6, Math.sin(angle) * far);
-    mesh.setMatrixAt(i, matrix);
-  }
-  return {
-    mesh,
-    update(time: number) {
-      material.opacity = 0.15 + 0.05 * Math.sin(time * 0.7);
-    },
-  };
-}
+const RAY = { count: 14, wide: 2.6, tall: 13, lean: 0.25, near: 6, spread: 15, y: 3.6 } as const;
 
 /** 沖の海。まわりは深い青へ落ちていく */
 export function makeSea(look: keyof typeof LOOKS): (layout: Layout, rnd: Rnd) => PlaceView {
@@ -66,19 +47,20 @@ export function makeSea(look: keyof typeof LOOKS): (layout: Layout, rnd: Rnd) =>
     const floor = makeFloor(seaGroundHeight, ground, rnd);
     const surface = makeSurface(shine.bright, shine.dark);
     const motes = makeMotes(rnd, { color: ground.light, size: 0.04 });
-    const rays = makeRays(ray, rnd);
+    const rays = makeRays(ray, softDot(), RAY, rnd);
     const sun = makeSun();
     root.add(floor.mesh, surface.mesh, motes.mesh, makeRocks(layout, rocks, rnd), rays.mesh);
     root.add(...sun.lights);
     return {
       root,
       water: new THREE.Color(water),
+      fog: CLEAR_WATER,
       groundAt: seaGroundHeight,
       update(time, center) {
         floor.update(time);
         surface.update(time * 1.6);
         motes.update(time, center);
-        rays.update(time);
+        rays.material.opacity = 0.15 + 0.05 * Math.sin(time * 0.7);
         sun.update(center);
       },
       dispose: () => disposeTree(root),

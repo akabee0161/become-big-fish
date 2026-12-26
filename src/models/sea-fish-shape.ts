@@ -48,9 +48,10 @@ export const colored = (geometry: THREE.BufferGeometry, color: string) =>
 /** 鼻先からの割合 → x */
 export const along = (plan: BodyPlan, at: number) => NOSE + (plan.tail - NOSE) * at;
 
-export function bodyShape(plan: BodyPlan): THREE.BufferGeometry {
+/** 体の筒。slices は、鼻先から尾までの輪切りの数 */
+export function bodyShape(plan: BodyPlan, slices = 54): THREE.BufferGeometry {
   const last = plan.rings.at(-1)?.[0] ?? 1;
-  return tube(54, last, (at, up, side) => [
+  return tube(slices, last, (at, up, side) => [
     along(plan, at),
     up * ringAt(plan.rings, at, up > 0 ? 1 : 2),
     side * ringAt(plan.rings, at, 3),

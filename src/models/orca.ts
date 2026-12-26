@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { disposeTree } from '../graphics/dispose';
 import { bendUniforms, bendable } from './bend';
-import { type FishModel, ball, painted, placed } from './koi';
+import { type FishModel, painted, placed } from './koi';
 import { paint } from './koi-skin';
 import {
   type BodyPlan,
@@ -92,13 +92,16 @@ const flipper = (side: number) =>
     BLACK,
   );
 
+/** 目はとても小さいので、粗い玉で足りる */
+const dot = () => new THREE.SphereGeometry(1, 8, 6);
+
 function eye(side: number): THREE.BufferGeometry[] {
   const at = (x: number, y: number, z: number, size: number) =>
     placed(along(PLAN, 0.115) + x, 0.018 + y, side * (0.147 + z), [size, size, size * 0.5]);
   return [
-    painted(ball(), '#5d6a78', at(0, 0, 0, 0.026)),
-    painted(ball(), '#05070b', at(0.002, 0, 0.007, 0.019)),
-    painted(ball(), '#ffffff', at(0.008, 0.008, 0.015, 0.006)),
+    painted(dot(), '#5d6a78', at(0, 0, 0, 0.026)),
+    painted(dot(), '#05070b', at(0.002, 0, 0.007, 0.019)),
+    painted(dot(), '#ffffff', at(0.008, 0.008, 0.015, 0.006)),
   ];
 }
 
@@ -125,7 +128,7 @@ export function makeOrca(): FishModel {
   inner.rotation.x = -Math.PI / 2;
   const lying = (geometry: THREE.BufferGeometry) => geometry.rotateX(Math.PI / 2);
   inner.add(
-    bendingMesh(lying(bodyShape(PLAN)), body, depth, uniforms),
+    bendingMesh(lying(bodyShape(PLAN, 36)), body, depth, uniforms),
     bendingMesh(lying(partsShape()), parts, depth, uniforms),
   );
   const root = new THREE.Group();

@@ -368,6 +368,35 @@ export const SCRIPTS = {
       await shoot('mark');
     },
   },
+  sharkScenes: {
+    async play(page, shoot) {
+      const see = (...args) => jump(page, ...args, 'shark');
+      for (const no of [0, 1, 2]) {
+        await see('play', no, 0);
+        await advance(page, 0.7, { turn: 0.3, rise: 0 });
+        await shoot(`${no + 1}`);
+      }
+      // 岩の門・船の前・船の後ろの中で、上が透けて自分が見えるか
+      for (const [label, no] of Object.entries({ arch: 0, bow: 4, stern: 5 })) {
+        await see('play', 1, 0);
+        await page.evaluate((i) => {
+          const state = window.game.state();
+          const { x, z } = state.hides[i];
+          Object.assign(state.me, { x: x - 1.2, y: 2, z, h: 0, rate: 0 });
+        }, no);
+        await advance(page, 0.5);
+        await shoot(label);
+      }
+      // 開いた門と光の道、暗い海での「！」
+      await see('play', 0, 0);
+      await page.evaluate(() => Object.assign(window.game.state(), { open: true, got: 8 }));
+      await advance(page, 1);
+      await shoot('path');
+      await see('intro', 2, 0);
+      await advance(page, 0.4);
+      await shoot('mark');
+    },
+  },
   gate: {
     async play(page, shoot) {
       await jump(page, 'play');

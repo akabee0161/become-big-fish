@@ -1,6 +1,7 @@
 import type { Layout, PlaceId, Rnd } from '../rules/types';
 import { makeBasin } from './basin';
 import type { PlaceView } from './common';
+import { makeDeep } from './deep';
 import { makePond } from './pond';
 import { makeRiver } from './river';
 import { makeSea } from './sea';
@@ -14,10 +15,9 @@ const MAKERS: Record<PlaceId, (layout: Layout, rnd: Rnd) => PlaceView> = {
   'morning-sea': makeSea('morning'),
   'day-sea': makeSea('day'),
   'evening-sea': makeSea('evening'),
-  // 深い海の景色ができるまでのつなぎ
-  valley: makeSea('day'),
-  wreck: makeSea('day'),
-  abyss: makeSea('day'),
+  valley: makeDeep('valley'),
+  wreck: makeDeep('wreck'),
+  abyss: makeDeep('abyss'),
 };
 
 export function makePlace(id: PlaceId, layout: Layout, rnd: Rnd): PlaceView {

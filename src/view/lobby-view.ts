@@ -36,7 +36,7 @@ export function createLobbyView(renderer: THREE.WebGLRenderer): LobbyView {
   const scene = new THREE.Scene();
   const placeView = makePlace('pond', makeLayout('pond', rnd), rnd);
   scene.background = placeView.water;
-  scene.fog = new THREE.Fog(placeView.water, 15, 46);
+  scene.fog = new THREE.Fog(placeView.water, placeView.fog.near, placeView.fog.far);
   const koi = makeFish('white-koi');
   const tuna = makeFish('tuna');
   scene.add(placeView.root, koi.root, tuna.root);
