@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FALLS_TIMES } from '../finales/koi-falls';
+import { AWAKE_TIMES } from '../finales/megalodon';
 import { JUMP_TIMES } from '../finales/tuna-jump';
 import { bundledVoices } from '../mml-fm-audio/packages/runtime/src/voices.ts';
 import { parseMml, tickToSeconds } from '../mml-fm-audio/packages/sequencer/src/index.ts';
@@ -10,6 +11,7 @@ const BAR = 96 * 4;
 const START_DELAY = 0.05;
 /** jump の山になる小節。始めを 0 と数える */
 const JUMP_PEAK_BAR = 3;
+const AWAKE_PEAK_BAR = 2;
 const all = Object.entries({ ...SONGS, ...EFFECTS });
 const songs = Object.entries(SONGS).map(([id, mml]) => ({ id, song: parseMml(mml) }));
 
@@ -23,9 +25,9 @@ describe('曲と効果音', () => {
     const used = new Set(events.flatMap((event) => (event.type === 'note' ? event.program : [])));
     expect([...used].filter((program) => !registered.has(program))).toEqual([]);
   });
-  it('ループするのは title・swim・chase・sea', () => {
+  it('ループするのは title・swim・chase・sea・deep', () => {
     const looping = songs.filter(({ song }) => song.loopStart !== null).map(({ id }) => id);
-    expect(looping).toEqual(['title', 'swim', 'chase', 'sea']);
+    expect(looping).toEqual(['title', 'swim', 'chase', 'sea', 'deep']);
   });
   it.each(songs)('$id は、小節の途中で終わるパートがない', ({ song }) => {
     for (const { name, length } of song.tracks) {
@@ -51,6 +53,27 @@ describe('曲と効果音', () => {
     const seconds = tickToSeconds(tempos, length);
     expect(seconds).toBeGreaterThanOrEqual(12);
     expect(seconds).toBeLessThanOrEqual(14);
+  });
+  it('deep は 16 小節以上あり、swim よりテンポが遅い', () => {
+    const [deep, swim] = [parseMml(SONGS.deep), parseMml(SONGS.swim)];
+    expect(deep.length).toBeGreaterThanOrEqual(16 * BAR);
+    expect(deep.tempos[0]?.bpm).toBeLessThan(swim.tempos[0]?.bpm ?? 0);
+  });
+  it('awake の山になる小節の頭が、メガロドンに変わる時刻と合う', () => {
+    const { tempos } = parseMml(SONGS.awake);
+    const seconds = START_DELAY + tickToSeconds(tempos, AWAKE_PEAK_BAR * BAR);
+    expect(Math.abs(seconds - AWAKE_TIMES.flash)).toBeLessThan(0.05);
+  });
+  it('awake の長さは 13〜15 秒', () => {
+    const { tempos, length } = parseMml(SONGS.awake);
+    const seconds = tickToSeconds(tempos, length);
+    expect(seconds).toBeGreaterThanOrEqual(13);
+    expect(seconds).toBeLessThanOrEqual(15);
+  });
+  it('roar は 2 秒以内', () => {
+    const { tempos, length } = parseMml(EFFECTS.roar);
+    expect(length).toBeGreaterThan(0);
+    expect(tickToSeconds(tempos, length)).toBeLessThanOrEqual(2);
   });
   it.each(['bump', 'splash'] as const)('%s は 1 秒以内', (id) => {
     const { tempos, length } = parseMml(EFFECTS[id]);

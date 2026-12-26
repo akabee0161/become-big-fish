@@ -2,8 +2,17 @@
  * 曲と効果音の楽譜（MML）。文法は mml-fm-audio の docs/mml.md。
  * 1 行が 1 パートの 4 小節分。同じ名前の行は、上から順につながる
  */
-export type SongId = 'title' | 'swim' | 'chase' | 'finale' | 'sea' | 'jump';
-export type EffectId = 'eat' | 'seen' | 'lost' | 'bite' | 'open' | 'dragon' | 'bump' | 'splash';
+export type SongId = 'title' | 'swim' | 'chase' | 'finale' | 'sea' | 'jump' | 'deep' | 'awake';
+export type EffectId =
+  | 'eat'
+  | 'seen'
+  | 'lost'
+  | 'bite'
+  | 'open'
+  | 'dragon'
+  | 'bump'
+  | 'splash'
+  | 'roar';
 
 /** 題と選ぶ画面。ヘ長調、ゆっくり、16 小節 */
 const title = `
@@ -207,7 +216,78 @@ R l8v15cy4.bdbd4sd4 v13bd4.bdsd4.bd bd4.bdsdsdl16sdsdsdsd l8v15cy2r2 r1
 R1 v15 p64 r1 r1 r1 bd1 r1 r1 bd1 r1
 `;
 
-export const SONGS: Record<SongId, string> = { title, swim, chase, finale, sea, jump };
+/** 深い海の場面 1 と 3。レのドリア（シが半音下がらない短調）、ゆっくり、低い音域、20 小節 */
+const deep = `
+; 間の広いメロディ（低いフルート）
+A t100 L @73 v15 p60 q7 o4 l8
+A d2a4g4 f2.r4 g2b4a4 d2.r4
+A f4.g8a4b-4 g2.r4 e4.f8g4e4 d2.r4
+A a2>c4<a4 g2.r4 b-2a4g4 e2.r4
+A d4f4b-4a4 g2>c4<g4 a2.r4 a4g4e4c+4
+A d2a4g4 f2.r4 b2a4g4 d2.r4
+; ゆっくり揺れる分散和音（ナイロンギター）
+B @24 v12 p84 q8 o3 l8
+B [da>dfd<a>d<a]2 <g>dgbgdgd da>dfd<a>d<a
+B <b->fb->d<b-fb-f cg>cec<g>c<g <a>ea>c<aeae da>dfd<a>d<a
+B <f>cfafcfc cg>cec<g>c<g <g>dgb-gdgd <a>ea>c<aeae
+B <b->fb->d<b-fb-f cg>cec<g>c<g da>dfd<a>d<a <a>ea>c+<aeae
+B [da>dfd<a>d<a]2 <g>dgbgdgd da>dfd<a>d<a
+; 広がる和音（パッド）
+C1 @88 v10 p40 o4 l1
+C1 d d d d d c c d c c d c d c d c+ d d d d
+C2 @88 v10 p64 o4 l1
+C2 f f g f f e e f f e g e f e f e f f g f
+C3 @88 v10 p88 o3 l1
+C3 a a b a b- g a a a g b- a b- g a a a a b a
+; ベース
+D @34 v14 p64 q7 o2 l8
+D d4.d8r4<a4> d4.d8r2 <g4.g8r4>d4 d4.d8r2
+D <b-4.b-8r4>f4 c4.c8r4g4 <a4.a8r4>e4 d4.d8r2
+D f4.f8r4c4 c4.c8r4g4 <g4.g8r4>d4 <a4.a8r4>e4
+D <b-4.b-8r4>f4 c4.c8r4g4 d4.d8r4a4 <a4.a8r4a4>
+D d4.d8r4<a4> d4.d8r2 <g4.g8r4>d4 d4.d8r4<a4>
+; メロディの切れ目で光る音（ビブラフォン）
+E @11 v13 p100 o5 l8
+E r1 r2r8a>d<a r1 r2r8f>d<a
+E r1 r2r8g>c<g r1 r2r8a>d<a
+E r1 r2r8g>e<c r1 r2r8a>c<e
+E r1 r1 r2r8a>f<d r1
+E r1 r2r8a>d<a r1 r2r8f>d<a
+R v11 p64 l8
+R [bd4r8ch8lt4ch4]20
+`;
+
+/**
+ * メガロドンになる場面。6 小節、約 14 秒。ループしない。
+ * 1〜2 小節で低い所から上がっていき、3 小節目の頭（メガロドンに変わる時刻）が山。
+ * ニ短調で始め、山からは、同時に鳴る効果音 dragon の和音に合わせてニ長調にする
+ */
+const awake = `
+; メロディ（のこぎり波）
+A t105.5 @81 p64 o3 l8
+A v11d4.e8f4g4 v13a4b-4>c+4e4<
+A v15>>d2<a4>d4 f4.d8e4g4 f+1&f+2r2
+; 山から、メロディの 1 オクターブ上を重ねる（フルート）
+A1 @73 v13 p76 o6 l8 r1 r1 d2<a4>d4 f4.d8e4g4 f+1&f+2r2
+; のぼっていく分散和音（ピアノ）
+B @1 p88 o3 l16
+B v10[da>d<a]4 v12[b->dfd<]2v13[a>c+ec+<]2
+B v14>[da>d<a]4 [b->dfd<]2[>ceg>c<<]2 [df+a>d<]4 d2r2
+; 和音。前半は薄いパッド、山からはオルガン
+C1 @88 v11 p40 o4 l1 d d2c+2 @19 v11 d d2e2 d&d2r2
+C2 @88 v11 p64 o4 l1 f f2e2 @19 v11 f+ f2g2 f+&f+2r2
+C3 @88 v11 p88 o3 l1 a b-2a2 @19 v11 a b-2>c2< a&a2r2
+; ベース
+D @34 p60 q7 o2 l8
+D v13d4.d8r4d4 v14<[b-]4[a]4>
+D v15d4.dd4a4 <b-4.b->c4.c d4.dd4d4 d2r2
+R p64 l8
+R v11lt4r4lt4r4 v12lt4lt4l16v13[lt]4v14[sd]4
+R l8v15cy4.bdsd4bd4 v13bd4.bdsd4l16sdsdsdsd l8v15cy4r2. r1
+R1 v15 p64 r1 r1 bd1 r1 bd1 r1
+`;
+
+export const SONGS: Record<SongId, string> = { title, swim, chase, finale, sea, jump, deep, awake };
 
 /** 効果音は、全部で同時に 4 音まで */
 export const EFFECTS: Record<EffectId, string> = {
@@ -229,4 +309,9 @@ export const EFFECTS: Record<EffectId, string> = {
   /** 水がはねた。ざばっと広がり、しずくが残る */
   splash:
     'R t160 v15 p50 l16 sd oh8 v13 oh8 v10 ch\nR1 v15 p78 l16 oh cp r16 v13 oh8 v11 ch\nA @11 v15 p70 o6 l32 r8 c g e >c< r a\nA1 @73 v13 p58 o5 l32 a > d g > c <<',
+  /** メガロドンの声。低くうなり、少し上がってから、ゆっくり下がる */
+  roar: `A t126 @81 v15 p58 o2 l16 d&B+150d&B+300d8&B+200d8&B+0d8&B-250d8&B-500d8&B-1200d4
+A1 @81 v14 p70 o2 l16 d+&B+150d+&B+300d+8&B+200d+8&B+0d+8&B-250d+8&B-500d+8&B-1200d+4
+A2 @19 v13 p64 o1 l16 a&B+150a&B+300a8&B+200a8&B+0a8&B-250a8&B-500a8&B-1200a4
+R v10 p64 l32 [lt]16 v7[lt]12`,
 };

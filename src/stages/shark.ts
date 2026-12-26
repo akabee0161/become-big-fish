@@ -45,9 +45,8 @@ export const SHARK: StageConfig = {
   pace: 1.2,
   foe: 'orca',
   foeExit: 'knocked',
-  // 最後の場面と曲ができるまでのつなぎ
   finale: 'awake',
-  songs: { swim: 'sea', chase: 'chase', finale: 'jump' },
+  songs: { swim: 'deep', chase: 'chase', finale: 'awake' },
   foeSound: 'bump',
   scenes: [VALLEY, WRECK, ABYSS],
 };
