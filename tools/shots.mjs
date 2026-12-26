@@ -150,6 +150,26 @@ async function watchJump(page, shoot, complain) {
   if ((await screenOf(page)) !== 'end') complain('終わりの画面にならない');
 }
 
+/** メガロドンになる場面。終わりの後も回り続けるかと、⏭ で飛ばした後にカメラが振れないか */
+async function watchAwake(page, shoot, complain) {
+  await jump(page, 'finale', 0, 0, 'shark');
+  let now = 0;
+  for (const at of [1, 3, 4.5, 4.7, 5, 5.5, 6.5, 8, 10, 14, 20, 60]) {
+    await advance(page, at - now);
+    now = at;
+    await shoot(String(at));
+  }
+  if ((await screenOf(page)) !== 'end') complain('終わりの画面にならない');
+  await jump(page, 'finale', 0, 0, 'shark');
+  await advance(page, 2);
+  await page.locator('.finale button').first().click();
+  await advance(page, 1 / 60);
+  await shoot('skip');
+  await advance(page, 0.5);
+  await shoot('skip-0.5');
+  if ((await screenOf(page)) !== 'end') complain('⏭ で終わりの画面にならない');
+}
+
 /** 場面を行き来しても、形・絵・シェーダーが増え続けないか */
 const checkMemory = (stage) => async (page, _shoot, complain) => {
   const lap = async () => {
@@ -630,6 +650,8 @@ export const SCRIPTS = {
   // 夕日へのジャンプ。終わりまで飛ばさずに見て、終わりの画面でも跳び続けるか
   jump: { play: watchJump },
   jumpWide: { width: 760, height: 390, play: watchJump },
+  awake: { play: watchAwake },
+  awakeWide: { width: 760, height: 390, play: watchAwake },
   sound: {
     // 本物の音源で、曲が鳴り、消して、また出せるか
     play: onEveryStage(async (page, shoot, complain, stage) => {

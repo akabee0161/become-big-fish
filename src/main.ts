@@ -4,6 +4,7 @@ import { createSound, initAudio } from './audio/sound';
 import { stepSeconds } from './clock';
 import type { Finale } from './finales/finale';
 import { createKoiFalls } from './finales/koi-falls';
+import { createAwake } from './finales/megalodon';
 import { createTunaJump } from './finales/tuna-jump';
 import { type Flow, type FlowEvent, START, type Screen, advance } from './flow';
 import { createFpsLog } from './fps';
@@ -39,7 +40,7 @@ const FINALE_SEED = 10;
 /** 次の画面の用意は、画面に入って落ち着いてから、このコマ数に 1 回だけ進める */
 const PREPARE_AFTER = 1;
 const PREPARE_EVERY = 3;
-const FINALES = { falls: createKoiFalls, jump: createTunaJump } as const;
+const FINALES = { falls: createKoiFalls, jump: createTunaJump, awake: createAwake } as const;
 
 /** 出来事ごとの効果音。eatfoe はステージの表で決まる */
 const EFFECT_OF: Partial<Record<GameEvent, EffectId>> = {

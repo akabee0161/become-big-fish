@@ -99,8 +99,8 @@ export interface StageConfig {
   foe: FishId;
   /** hunt で当てた敵の去り方。eaten: 食べられて消える／knocked: 飛ばされて逃げる */
   foeExit: 'eaten' | 'knocked';
-  /** 最後の場面。falls: 滝のぼり／jump: 夕日へのジャンプ */
-  finale: 'falls' | 'jump';
+  /** 最後の場面。falls: 滝のぼり／jump: 夕日へのジャンプ／awake: メガロドンになる */
+  finale: 'falls' | 'jump' | 'awake';
   /** swim: 場面 1 と 3／chase: 場面 2／finale: 最後の場面 */
   songs: { swim: SongId; chase: SongId; finale: SongId };
   /** hunt で敵に当てたときの音 */
