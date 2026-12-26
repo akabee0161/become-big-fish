@@ -753,7 +753,7 @@ export const SCRIPTS = {
       await press();
       await until('select');
       await settle();
-      for (const no of [0, 1]) {
+      for (const no of STAGES.keys()) {
         await press(no);
         await until('play');
         await settle();
@@ -767,7 +767,7 @@ export const SCRIPTS = {
         await press();
         await until('end');
         await settle();
-        if (no === 0) {
+        if (no < STAGES.length - 1) {
           await press();
           await until('select');
           await settle();
@@ -775,7 +775,7 @@ export const SCRIPTS = {
       }
       const rows = await page.evaluate(() => window.game.stalls());
       console.log(rows.map((row) => row.join(' ')).join('\n'));
-      if (rows.length !== 17) complain(`切り替わり 16 と用意 1 の 17 行でなく ${rows.length}`);
+      if (rows.length !== 24) complain(`切り替わり 23 と用意 1 の 24 行でなく ${rows.length}`);
       await page.setViewportSize({ width: 390, height: 760 });
       await page.waitForTimeout(2500);
       const box = await page.locator('.fps').boundingBox();

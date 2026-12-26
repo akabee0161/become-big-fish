@@ -10,7 +10,5 @@ reviews:
     - "!docs/prototype-tuna/**"
     - "!docs/prototype-shark/**"
     - "!docs/superpowers/**"
-    # 最初の PR が 100 ファイルの上限を超えるため外す。最初の PR をマージしたら、この行を消す
-    - "!**/*.test.ts"
     # CI と同じ npm で作るロックファイル（手で書かない）
     - "!package-lock.json"
