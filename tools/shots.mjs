@@ -773,6 +773,9 @@ export const SCRIPTS = {
       if (seen.hidden === undefined || seen.hidden >= seen.picture)
         complain('題の絵を待たせていない');
       if (seen.button >= seen.picture) complain('題のボタンが、絵より先に出ない');
+      const rows = await page.evaluate(() => window.game.stalls());
+      const [first] = rows.find(([label]) => label.startsWith('始めの絵')) ?? [];
+      if (first !== '始めの絵（選ぶ）が出るまで') complain(`始めに見えた画面が違う: ${first}`);
     },
   },
   stalls: {

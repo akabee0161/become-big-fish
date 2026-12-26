@@ -168,19 +168,39 @@ it('最後の部品まで済んだ物だけ、isDone になる', async () => {
   expect(preparer.isDone('a')).toBe(true);
 });
 
-it('一度済んだ物と渡した物は、作り直しても待たせない。forget すると、また待つ', async () => {
-  const [a, b] = [fake('a', log, 1), fake('b', log)];
+it('用意の途中で渡した物は、次に頼んだときも済んでいない', async () => {
+  const a = fake('a', log);
   const preparer = make();
-  preparer.want([a.job, b.job]);
+  preparer.want([a.job]);
+  preparer.step();
+  preparer.step();
+  expect(preparer.take('a')).toBe(a.value);
+  await a.finish();
+  preparer.want([a.job]);
+  expect(preparer.isDone('a')).toBe(false);
+});
+
+it('用意に失敗した物は、待っても進まないので isDone になる', () => {
+  const preparer = make();
+  const fail = () => {
+    throw new Error('make');
+  };
+  preparer.want([{ key: 'a', make: fail }]);
+  preparer.step();
+  expect(preparer.isDone('a')).toBe(true);
+});
+
+it('一度済んだ物は、渡しても作り直しても待たせない。forget すると、また待つ', async () => {
+  const a = fake('a', log, 1);
+  const preparer = make();
+  preparer.want([a.job]);
   preparer.step();
   preparer.step();
   await a.finish();
   preparer.step();
-  preparer.step();
-  expect(preparer.take('b')).toBe(b.value);
-  preparer.want([]);
+  expect(preparer.take('a')).toBe(a.value);
   preparer.want([a.job]);
-  expect([preparer.isDone('a'), preparer.isDone('b')]).toEqual([true, true]);
+  expect(preparer.isDone('a')).toBe(true);
   preparer.forget();
-  expect([preparer.isDone('a'), preparer.isDone('b')]).toEqual([false, false]);
+  expect(preparer.isDone('a')).toBe(false);
 });

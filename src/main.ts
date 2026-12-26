@@ -429,7 +429,8 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
     if (isWaiting()) canvas.classList.add('waiting');
     else {
       render();
-      stalls.shown('題の絵が出るまで', performance.now());
+      // 絵が出る前に先へ進むと、始めに見える絵は題とは限らない
+      stalls.shown(`始めの絵（${labelOf(flow)}）が出るまで`, performance.now());
     }
     if (!debug) return;
     const label = labelOf(flow);
