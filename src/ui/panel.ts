@@ -28,7 +28,10 @@ export const clock = (seconds: number) =>
 export function onPress(button: Element | null, press: () => void): void {
   const fingers = new Set<number>();
   button?.addEventListener('pointerdown', (event) => {
-    fingers.add((event as PointerEvent).pointerId);
+    const { pointerId } = event as PointerEvent;
+    fingers.add(pointerId);
+    // マウスは、ボタンの外で離すと pointerup が届かず、押したままだと覚え続けてしまう
+    button.setPointerCapture?.(pointerId);
   });
   button?.addEventListener('pointercancel', (event) => {
     fingers.delete((event as PointerEvent).pointerId);

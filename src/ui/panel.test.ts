@@ -46,6 +46,13 @@ describe('ボタンを押す', () => {
     expect(press).not.toHaveBeenCalled();
   });
 
+  it('外で離しても届くよう、押し始めた指を捕まえておく', () => {
+    const capture = vi.fn();
+    button.setPointerCapture = capture;
+    pointerDown(3);
+    expect(capture).toHaveBeenCalledWith(3);
+  });
+
   it('前の画面から触れたままの指を、この上で離しても動かない', () => {
     pointerDown(1);
     pointerUp(120, 120, { pointerId: 2 });

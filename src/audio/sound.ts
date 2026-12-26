@@ -58,6 +58,10 @@ export function createSound(init: () => Promise<FmAudio> = initAudio): Sound {
     try {
       const ready = await init();
       ready.on('warning', (message) => console.warn('音:', message));
+      // 音源は、画面が表に戻ると自分で動き出す。描画が途切れたままなら、その後で止め直す
+      if (typeof document !== 'undefined') {
+        document.addEventListener('visibilitychange', () => void follow());
+      }
       audio = ready;
       setVolume();
       if (current) ready.playBgm(load(ready, SONGS[current]));

@@ -25,8 +25,11 @@ export function createFpsLog() {
     add(label: string, at: number): void {
       const before = last;
       last = { label, at };
-      if (before?.label !== label) run = { frames: 0, ms: 0 };
-      if (!before) return;
+      // 画面が変わるまでの間は、前の画面を描くのにかかった時間なので数えない
+      if (before?.label !== label) {
+        run = { frames: 0, ms: 0 };
+        return;
+      }
       const total = totals.get(label) ?? { frames: 0, ms: 0, least: Number.POSITIVE_INFINITY };
       totals.set(label, total);
       const ms = at - before.at;

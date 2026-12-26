@@ -69,7 +69,7 @@ const LOOKS: Record<FishId, MyLook> = {
 };
 
 /** 芝居の位置を、泳ぐ物の形にそろえる */
-const swimmer = (actor: Actor, y: number): Fish => ({ ...actor, y, p: 0, rate: 0 });
+const swimmer = (actor: Actor): Fish => ({ ...actor, p: 0, rate: 0 });
 
 /** 1 つの場面を描く。規則の状態は読むだけで、変えない */
 export function createSceneView(
@@ -191,8 +191,8 @@ export function createSceneView(
   ): void {
     prey.root.visible = true;
     const { prey: small, hunter, mark } = rescueAt(at, hide);
-    const preyFish = swimmer(small, 1.5);
-    const hunterFish = swimmer(hunter, 1.8);
+    const preyFish = swimmer(small);
+    const hunterFish = swimmer(hunter);
     drawCommon(state, [preyFish, hunterFish, ...state.foes.slice(1)], preyFish, dt);
     placeFish(prey, preyFish, 0);
     prey.setPose({ beat: time * (mark === 'lost' ? 0.9 : 2.2), turn: 0, amp: look.amp });
@@ -207,7 +207,7 @@ export function createSceneView(
 
   function drawScare(state: SceneState, at: number, dt: number): void {
     const { foe, mark } = scareAt(at, state.me);
-    const fish = swimmer(foe, 2);
+    const fish = swimmer(foe);
     drawCommon(state, [fish, ...state.foes.slice(1)], state.me, dt);
     foes.drawActor(fish, mark, 1.5, dt);
   }

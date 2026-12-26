@@ -4,6 +4,7 @@ import type { Fish, Hide, SceneState } from './types';
 /** 芝居の間の魚の位置と向き */
 export interface Actor {
   x: number;
+  y: number;
   z: number;
   h: number;
 }
@@ -65,9 +66,10 @@ export function rescueAt(
   const forward = headingOf(inward);
   const search = 0.5 * Math.sin(since * 5) * Math.min(1, since * 2);
   return {
-    prey: { ...at(preyBack, 0), h: forward },
+    prey: { ...at(preyBack, 0), y: 1.5, h: forward },
     hunter: {
       ...at(hunterBack, 1.6 * leaving ** 2),
+      y: 1.8,
       h: turnBetween(wrap(forward + search), headingOf(aside), leaving / 0.6),
     },
     mark: time <= 0 ? 'none' : time > enteredAt ? 'lost' : 'chase',
@@ -82,6 +84,7 @@ export function scareAt(t: number, me: Fish): { foe: Actor; mark: 'none' | 'seen
   return {
     foe: {
       x: me.x + Math.cos(me.h) * distance,
+      y: 2,
       z: me.z - Math.sin(me.h) * distance,
       h: turnBetween(wrap(me.h + Math.PI), wrap(me.h + 0.01), fled / 0.4),
     },
@@ -90,9 +93,14 @@ export function scareAt(t: number, me: Fish): { foe: Actor; mark: 'none' | 'seen
 }
 
 /** 芝居に出た赤い魚を、終わりの所に置いて場面を始める。しばらくは気づかない */
-export function settleFoe(state: SceneState, actor: Actor): void {
+export function settleIntro(state: SceneState): void {
   const [foe] = state.foes;
+  const [hide] = state.hides;
   if (!foe) return;
+  const actor =
+    state.config.kind === 'hide' && hide
+      ? rescueAt(RESCUE_SECONDS, hide).hunter
+      : scareAt(SCARE_SECONDS, state.me).foe;
   Object.assign(foe, actor, { mode: 'walk', left: state.config.tuning.rest, to: null });
 }
 

@@ -1,5 +1,5 @@
 import { KOI } from '../stages/koi';
-import { RESCUE_SECONDS, SCARE_SECONDS, canSkip, rescueAt, scareAt, settleFoe } from './intro';
+import { RESCUE_SECONDS, SCARE_SECONDS, canSkip, rescueAt, scareAt, settleIntro } from './intro';
 import { seeded } from './rnd';
 import { newScene } from './scene';
 import { startFish } from './swim';
@@ -58,13 +58,24 @@ it('scareAt の赤い魚は、0.6 秒から自分と反対へ離れていく', (
   for (const t of times(0.65, SCARE_SECONDS - 0.1)) expect(far(t + 0.1)).toBeGreaterThan(far(t));
 });
 
-it('settleFoe は、芝居の終わりの所から場面を始めさせ、すぐには気づかせない', () => {
+it('settleIntro は、芝居の終わりの所（高さも）から場面を始めさせ、すぐには気づかせない', () => {
   const [, config] = KOI.scenes;
   const state = newScene(config, { rocks: [], hides: [HIDE], gate: { x: 16, z: 0 } }, seeded(1));
   const { hunter } = rescueAt(RESCUE_SECONDS, HIDE);
-  settleFoe(state, hunter);
+  settleIntro(state);
   expect(state.foes[0]).toMatchObject({ ...hunter, mode: 'walk', left: config.tuning.rest });
+  expect(state.foes[0]?.y).toBe(1.8);
   expect(flat(hunter, state.me)).toBeGreaterThan(7.5);
+});
+
+it('settleIntro は、驚いて逃げた所から場面 3 を始めさせ、敵のいない場面 1 は変えない', () => {
+  const layout = { rocks: [], hides: [HIDE], gate: { x: 16, z: 0 } };
+  const hunt = newScene(KOI.scenes[2], layout, seeded(1));
+  settleIntro(hunt);
+  expect(hunt.foes[0]).toMatchObject(scareAt(SCARE_SECONDS, hunt.me).foe);
+  const eat = newScene(KOI.scenes[0], layout, seeded(1));
+  settleIntro(eat);
+  expect(eat).toEqual(newScene(KOI.scenes[0], layout, seeded(1)));
 });
 
 it('芝居は、伝えたいことを見せ終わるまで飛ばせない', () => {

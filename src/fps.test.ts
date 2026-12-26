@@ -29,6 +29,16 @@ describe('コマ/秒の記録', () => {
     expect(river?.least).toBeCloseTo(50, 0);
   });
 
+  it('場面が変わるまでの間は、次の場面の遅さに入れない', () => {
+    const log = createFpsLog();
+    log.add('いけ', 0);
+    log.add('かわ', 1000);
+    draw(log, 'かわ', 1000, 60, 2);
+    const river = log.rows().find(({ label }) => label === 'かわ');
+    expect(river?.average).toBeCloseTo(60, 0);
+    expect(river?.least).toBeCloseTo(60, 0);
+  });
+
   it('裏に回っていた間は、遅かったことにしない', () => {
     const log = createFpsLog();
     log.add('いけ', 0);

@@ -10,14 +10,7 @@ import { createFpsLog } from './fps';
 import { createInput } from './input';
 import { makeLayout } from './places/layout';
 import { type Warmable, createPreparer } from './prepare';
-import {
-  RESCUE_SECONDS,
-  SCARE_SECONDS,
-  canSkip,
-  rescueAt,
-  scareAt,
-  settleFoe,
-} from './rules/intro';
+import { RESCUE_SECONDS, SCARE_SECONDS, canSkip, settleIntro } from './rules/intro';
 import { seeded } from './rules/rnd';
 import { newScene, tick } from './rules/scene';
 import type { FishId, GameEvent, SceneState, StageId, Want } from './rules/types';
@@ -314,7 +307,7 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
     playing?.hud.root.classList.remove('quiet', 'watching');
     if (before.screen === 'pause') return;
     if (before.screen === 'intro' && playing) {
-      settleActor(playing.state);
+      settleIntro(playing.state);
       return;
     }
     const { hud } = openScene(before.screen === 'retry' ? playing?.state.layout : undefined);
@@ -329,14 +322,6 @@ function start(app: HTMLElement, renderer: THREE.WebGLRenderer): void {
     const old = loadBest(storage)[flow.stage];
     saveBest(storage, flow.stage, flow.seconds);
     showPanel(createEnd(flow.seconds, old === undefined || flow.seconds < old, tap));
-  }
-
-  /** 芝居に出ていた赤い魚に、そのまま続きを泳がせる */
-  function settleActor(state: SceneState): void {
-    const [hide] = state.hides;
-    if (state.config.kind === 'hide' && hide) {
-      settleFoe(state, rescueAt(RESCUE_SECONDS, hide).hunter);
-    } else settleFoe(state, scareAt(SCARE_SECONDS, state.me).foe);
   }
 
   function stepPlay({ state, view, hud }: Playing, dt: number, want: Want | null): void {

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FmAudio } from '../mml-fm-audio/packages/runtime/src/index.ts';
 import { EFFECTS, SONGS } from './songs';
 import { type Sound, createSound } from './sound';
@@ -40,6 +40,7 @@ describe('音', () => {
   beforeEach(() => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
   });
+  afterEach(() => vi.unstubAllGlobals());
 
   it('init が失敗しても、resume・song・effect・setMuted は投げない', async () => {
     const sound = createSound(() => Promise.reject(new Error('使えない')));
@@ -111,6 +112,18 @@ describe('音', () => {
     expect(log.suspended).toBe(1);
     sound.setHeld(false);
     expect(log.resumed).toBe(before + 1);
+  });
+
+  it('画面が表に戻ったとき、音源が先に動き出しても、止まっている間は止め直す', async () => {
+    const page = new EventTarget();
+    vi.stubGlobal('document', page);
+    const { log, audio } = fakeAudio();
+    const sound = createSound(async () => audio);
+    await sound.resume();
+    sound.setHeld(true);
+    const before = log.suspended;
+    page.dispatchEvent(new Event('visibilitychange'));
+    expect(log.suspended).toBe(before + 1);
   });
 
   it('消音の間に effect を呼んでも鳴らず、解除すると今の曲が聞こえる', async () => {
