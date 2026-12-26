@@ -53,8 +53,10 @@ npm run dev
 | `npm run lint` | Biome の検査 |
 | `npm run build` | 型の検査とビルド。`out/play/become-big-fish` に出る |
 | `npm run bot`（`-- 400 tuna` で回数と魚を選ぶ） | 自動で遊ばせて難しさを測る。結果は `docs/balance.md` |
-| `npm run songs`（`-- 名前… --parts`） | 曲と効果音を `tools/out/songs/*.wav` に書き出し、音量を測る |
+| `npm run songs`（`-- 名前…` で選ぶ） | 曲と効果音を `tools/out/songs/*.wav` に書き出し、音量を測る。`--parts` を付けると、WAV は書き出さず、パートごとの音量だけを測る |
 | `node tools/shot.mjs 台本の名前…` | ビルドした物をヘッドレスブラウザで動かし、`tools/out/` に撮る。名前なしで実行すると台本の一覧が出る |
+
+初めて撮る前に、`npx playwright-core install chromium` でブラウザを入れる。
 
 `shot.mjs` は台本を 2 つずつ同時に動かす。`sound` と `stalls` は重いので、ほかの台本と分けて実行する。`memory`・`memoryTuna` は GPU の順番を取り続けるので、`lost` と同時に実行すると `lost` が時間切れになる。`stalls` は、全部の画面の切り替わりで止まった時間を表にする。
 
