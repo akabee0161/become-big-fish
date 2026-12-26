@@ -154,3 +154,33 @@ it('同じ key を続けて頼んでも、作るのは 1 回', () => {
   expect(preparer.take('a')).toBe(a.value);
   expect(log).toEqual(['a make']);
 });
+
+it('最後の部品まで済んだ物だけ、isDone になる', async () => {
+  const a = fake('a', log, 1);
+  const preparer = make();
+  preparer.want([a.job]);
+  expect(preparer.isDone('a')).toBe(false);
+  preparer.step();
+  preparer.step();
+  await a.finish();
+  expect(preparer.isDone('a')).toBe(false);
+  preparer.step();
+  expect(preparer.isDone('a')).toBe(true);
+});
+
+it('一度済んだ物と渡した物は、作り直しても待たせない。forget すると、また待つ', async () => {
+  const [a, b] = [fake('a', log, 1), fake('b', log)];
+  const preparer = make();
+  preparer.want([a.job, b.job]);
+  preparer.step();
+  preparer.step();
+  await a.finish();
+  preparer.step();
+  preparer.step();
+  expect(preparer.take('b')).toBe(b.value);
+  preparer.want([]);
+  preparer.want([a.job]);
+  expect([preparer.isDone('a'), preparer.isDone('b')]).toEqual([true, true]);
+  preparer.forget();
+  expect([preparer.isDone('a'), preparer.isDone('b')]).toEqual([false, false]);
+});
