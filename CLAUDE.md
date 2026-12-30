@@ -1,6 +1,6 @@
 # めざせ オオモノ
 
-遊び方・コマンド・構成は `README.md`、今の状況は `HANDOVER.md`、残っている課題は `ISSUES.md`。
+紹介は `README.md`、遊び方・コマンド・構成は `docs/development.md`、今の状況は `HANDOVER.md`、残っている課題は `ISSUES.md`。
 設計の理由は `docs/superpowers/`（書いた時点の記録なので、あとから直さない）。
 
 ## コードの決まり
